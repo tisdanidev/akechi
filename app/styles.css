@@ -539,6 +539,79 @@ input.inline:focus {
 
 /* ---------- today ---------- */
 
+.week-tiles {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.week-tile {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 2px 6px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow: hidden;
+}
+.week-tile .wd {
+  max-width: 100%;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.week-tile .dn {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.week-tile .dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.dot.exam {
+  background: var(--exam);
+}
+.dot.plan {
+  background: var(--accent);
+}
+.week-tile.today .wd {
+  color: var(--accent);
+  font-weight: 700;
+}
+.week-tile.sel,
+.week-tile.sel:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.week-tile.sel .wd {
+  color: inherit;
+}
+.week-tile.sel .dot.plan {
+  background: var(--accent-text);
+}
+@media (max-width: 380px) {
+  .week-tiles {
+    gap: 3px;
+  }
+  .week-tile .wd {
+    font-size: 0.62rem;
+    letter-spacing: 0;
+  }
+}
+
 .today-hero {
   display: flex;
   flex-wrap: wrap;
