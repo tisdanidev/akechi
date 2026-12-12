@@ -1,0 +1,9 @@
+
+
+features:
+
+- exam date tracker
+- Study topics/time per day on calendar or something
+- app blocking
+- flashcards
+- account based syncing

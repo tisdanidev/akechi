@@ -1,0 +1,18 @@
+{
+  "name": "akechi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A study and life tracker for students: exams, a study calendar, flashcards, focus sessions with app and site blocking, and account sync.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test test/*.test.js",
+    "test:rules": "rustc --edition 2021 --test src-tauri/src/rules.rs -o target-rules-test && ./target-rules-test",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.1",
+    "vite": "^7.1.0"
+  }
+}
