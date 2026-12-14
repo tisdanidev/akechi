@@ -3,7 +3,7 @@
 
 import { h, header, empty, toast } from '../ui.js';
 import { cleanEntry, looksLikeSite } from '../focus.js';
-import { access, isNative } from '../platform.js';
+import { access, isNative, isAndroid } from '../platform.js';
 
 export function render(ctx) {
   const { store } = ctx;
@@ -42,7 +42,17 @@ export function render(ctx) {
     h('button.primary', { type: 'submit', disabled: locked }, 'Block'),
   );
 
-  const perm = access.needed ? h('div.card', h('h2', 'Permission'), h('p.muted', 'macOS needs Accessibility to read tab titles and close tabs.'), h('button', { onclick: () => access.request() }, 'Open Accessibility settings')) : null;
+  const perm = !access.needed
+    ? null
+    : isAndroid
+      ? h(
+          'div.card',
+          h('h2', 'Permission'),
+          h('p.muted', 'Blocking on Android needs Akechi’s Accessibility service. Switch on “Akechi blocking” in Accessibility settings.'),
+          h('p.hint', 'If Android says it’s a restricted setting, open App info, tap ⋮ and choose “Allow restricted settings” first.'),
+          h('div.row.wrap', h('button', { onclick: () => access.request() }, 'Open Accessibility settings'), h('button', { onclick: () => access.appInfo() }, 'App info')),
+        )
+      : h('div.card', h('h2', 'Permission'), h('p.muted', 'macOS needs Accessibility to read tab titles and close tabs.'), h('button', { onclick: () => access.request() }, 'Open Accessibility settings'));
 
   return h(
     'section.page',

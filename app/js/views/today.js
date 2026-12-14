@@ -7,6 +7,7 @@ import { dayKey, addDays, daysBetween, shortDate, minutes, weekday, relDays, fro
 import { minutesByDay, planProgress } from '../focus.js';
 import { dueCards } from '../srs.js';
 import { planRow } from './calendar.js';
+import { dayHud, periodOf, gauge } from '../../p3kit/p3.js';
 
 const DAYS = 7; // today + the next six days (Tuesday -> next Monday)
 
@@ -61,9 +62,9 @@ export function render(ctx) {
     tiles,
     h(
       'div.today-hero',
-      h('div.big-date', h('span.day', day.slice(8)), h('span.md', h('span', weekday(day)), h('span', shortDate(day).split(' ').slice(2).join(' ')))),
+      dayHud(isToday ? new Date(now) : fromKey(day), isToday ? periodOf(new Date(now)) : cap(relDays(today, day))),
       next
-        ? h('div.countdown', h('span.n', untilNext), h('span', untilNext === 1 ? 'day until ' : 'days until ', h('b', next.title)))
+        ? h('div.countdown', h('span.n', untilNext), h('span.what', untilNext === 1 ? 'day until ' : 'days until ', h('b', next.title)))
         : h('div.countdown.muted', 'No exams coming up'),
     ),
     h(
@@ -72,6 +73,7 @@ export function render(ctx) {
       stat(isToday ? 'Planned today' : 'Planned', planned ? minutes(planned) : '—'),
       stat(isToday ? 'Cards due' : 'Cards due by then', String(due), due && isToday ? () => ctx.go('#/cards') : null),
     ),
+    planned ? h('div.card.card-quiet', gauge('Plan', studiedBy[day] || 0, planned, { text: `${Math.min(100, Math.round(((studiedBy[day] || 0) / planned) * 100))}%` })) : null,
     h(
       'div.card',
       h('div.card-head', h('h2', isToday ? 'Today’s plan' : `Plan for ${shortDate(day)}`), h('button', { onclick: () => ctx.go(`#/calendar?day=${day}`) }, 'Plan')),
@@ -91,6 +93,8 @@ export function render(ctx) {
     ),
   );
 }
+
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 function stat(label, value, onclick) {
   return h(onclick ? 'button.stat' : 'div.stat', { onclick, type: onclick ? 'button' : null }, h('span.v', value), h('span.l', label));

@@ -1,0 +1,6 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Akechi is always dark (the P3 Kit): no white flash before the page loads -->
+    <style name="Theme.akechi" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/abyss</item>
+    </style>
+</resources>

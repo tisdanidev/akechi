@@ -4,3 +4,10 @@ dist/
 target-rules-test*
 src-tauri/target/
 src-tauri/gen/schemas/
+
+# signing keys never go in the repo (they live outside it; see CLAUDE.md)
+*.key
+*.jks
+keystore.properties
+# local release files
+release/

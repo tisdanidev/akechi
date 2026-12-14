@@ -1,6 +1,7 @@
 // Account: sign in or up to sync between devices; sync status.
 
-import { h, header, field, formData, toast, dialog } from '../ui.js';
+import { h, header, field, formData, toast, dialog, choice, THEMES, getTheme, applyTheme } from '../ui.js';
+import { getMotionPref, setMotionPref } from '../../p3kit/p3.js';
 
 let mode = 'in'; // 'in' | 'up'
 let busy = false;
@@ -9,7 +10,7 @@ let error = '';
 export function render(ctx) {
   const { sync } = ctx;
   const info = sync.info();
-  return h('section.page', header('Account', info.user ? `Signed in as ${info.user.email}` : 'Sign in to sync between your phone and computer.'), info.user ? signedIn(ctx, info) : signIn(ctx), server(ctx));
+  return h('section.page', header('Account', info.user ? `Signed in as ${info.user.email}` : 'Sign in to sync between your phone and computer.'), info.user ? signedIn(ctx, info) : signIn(ctx), appearance(ctx), server(ctx));
 }
 
 function signIn(ctx) {
@@ -89,6 +90,22 @@ function signedIn(ctx, info) {
   );
 }
 
+/** Theme and motion: saved on this device only. */
+function appearance(ctx) {
+  return h(
+    'div.card',
+    h('h2', 'Appearance'),
+    h('p.muted', 'Saved on this device.'),
+    h('div.setting', h('span.label', 'Colour'), choice('Colour', THEMES, getTheme(), (id) => (applyTheme(id, true), ctx.refresh()))),
+    h(
+      'div.setting',
+      h('span.label', 'Motion'),
+      choice('Motion', [{ id: 'system', label: 'Follow system' }, { id: 'always', label: 'Always animate' }, { id: 'reduce', label: 'Reduce' }], getMotionPref(), (id) => (setMotionPref(id), ctx.refresh())),
+    ),
+    h('p.hint', 'Windows turns animations off when Settings › Accessibility › Animation effects is off. Pick “Always animate” to keep them.'),
+  );
+}
+
 function server(ctx) {
   const { sync } = ctx;
   const s = sync.serverInfo();
@@ -102,7 +119,7 @@ function server(ctx) {
           e.preventDefault();
           const f = formData(e.target);
           sync.setServer(f.url ? f.url : null, f.key || '');
-          toast('Saved on this device');
+          toast('Saved on this device', 'Saved');
         },
       },
       h('p.muted', 'A Supabase project URL and anon key, saved on this device only. See supabase/schema.sql.'),

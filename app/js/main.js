@@ -3,7 +3,8 @@
 
 import { createStore } from './store.js';
 import { createSync } from './sync.js';
-import { h, confirmBox, toast } from './ui.js';
+import { h, confirmBox, toast, applyTheme, getTheme } from './ui.js';
+import { abyss, screenTransition, roving, keys, reduceMotion } from '../p3kit/p3.js';
 import { clock } from './dates.js';
 import * as F from './focus.js';
 import { blocker, notify, background, isNative } from './platform.js';
@@ -15,6 +16,7 @@ import * as focus from './views/focus.js';
 import * as blocking from './views/blocking.js';
 import * as subjects from './views/subjects.js';
 import * as account from './views/account.js';
+import * as update from './update.js';
 
 const ROUTES = [
   { path: 'today', label: 'Today', view: today },
@@ -54,13 +56,36 @@ const ctx = {
   simulateBlock: (t) => blocker.simulate(t, t.includes('.') ? 'site' : 'app'),
 };
 
-// ---------- shell ----------
+// ---------- shell (P3 Kit: abyss, command menu, screen transitions) ----------
+
+applyTheme(getTheme());
 
 const main = h('main.main', { id: 'main', tabindex: -1 });
-const navList = h('ul.nav');
 const syncDot = h('span.sync-dot', { 'aria-hidden': true });
 const focusChip = h('button.focus-chip', { hidden: true, onclick: () => ctx.go('#/focus') });
-const sidebar = h('nav.sidebar', { 'aria-label': 'Main' }, h('div.brand', 'Akechi', syncDot), navList, focusChip);
+
+// the camp menu: a light bar snaps to the cursor; the cursor returns to the open page
+const navButtons = ROUTES.map((r, i) =>
+  h('li.p3-cmd__item', h('button.p3-cmd__btn', { type: 'button', style: { '--i': i }, onclick: () => openRoute(i) }, h('span', r.label), h('span.p3-cmd__hint', String(i + 1)))),
+);
+const navList = h('ul.p3-cmd.p3-cmd--compact.nav', h('span.p3-lightbar'), navButtons);
+const menu = roving(
+  navList,
+  navButtons.map((li) => li.firstChild),
+  { onConfirm: (i) => openRoute(i), onCancel: () => (document.body.classList.contains('drawer-open') ? setDrawer(false) : main.focus()) },
+);
+const activeIndex = () => ROUTES.indexOf(route().r);
+navList.addEventListener('pointerleave', () => !navList.contains(document.activeElement) && menu.set(activeIndex()));
+navList.addEventListener('focusout', (e) => !navList.contains(e.relatedTarget) && menu.set(activeIndex()));
+
+const sidebar = h(
+  'nav.sidebar',
+  { 'aria-label': 'Main' },
+  h('div.brand', h('span.brand-name', 'Akechi'), syncDot),
+  navList,
+  focusChip,
+  keys([['↑↓', 'Move'], ['Enter', 'Open'], ['Esc', 'Menu']]),
+);
 const scrim = h('div.scrim', { onclick: () => setDrawer(false) });
 const topbar = h(
   'header.topbar',
@@ -68,33 +93,77 @@ const topbar = h(
   h('span.topbar-title'),
   h('span.topbar-right'),
 );
-document.body.append(h('div.app', topbar, sidebar, scrim, main));
+document.body.append(abyss(), h('div.app', topbar, sidebar, scrim, main));
+
+const wide = matchMedia('(min-width: 900px)');
 
 function setDrawer(open) {
   document.body.classList.toggle('drawer-open', open);
+  if (open) menu.focus();
 }
 
+function openRoute(i) {
+  setDrawer(false);
+  ctx.go(`#/${ROUTES[i].path}`);
+}
+
+// Esc backs out to the menu; 1–8 jump straight to a page
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open], .block-screen')) return;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  if (e.key === 'Escape') {
+    if (document.body.classList.contains('drawer-open')) return setDrawer(false), main.focus();
+    if (typing) e.target.blur();
+    if (wide.matches) menu.focus();
+    else setDrawer(true);
+  } else if (!typing && /^[1-9]$/.test(e.key) && ROUTES[e.key - 1]) {
+    openRoute(e.key - 1);
+  }
+});
+
 function renderNav(current) {
-  navList.replaceChildren(
-    ...ROUTES.map((r) => h('li', h('a', { href: `#/${r.path}`, class: r === current ? 'active' : '', 'aria-current': r === current ? 'page' : null, onclick: () => setDrawer(false) }, r.label))),
-  );
+  if (!navList.contains(document.activeElement)) menu.set(ROUTES.indexOf(current));
+  navButtons.forEach((li, i) => {
+    if (ROUTES[i] === current) li.firstChild.dataset.page = 'true';
+    else delete li.firstChild.dataset.page;
+  });
   topbar.querySelector('.topbar-title').textContent = current.label;
 }
 
 let deferred = false;
+let shown = null; // the top-level page on screen
+let enterTimer = 0;
 
-function render() {
+/** Top-level page changes play the cover/reveal transition; anything else re-renders in place. */
+function onHash() {
+  const { r } = route();
+  if (!shown || r.path === shown) return render();
+  menu.set(ROUTES.indexOf(r)); // the selection moves at once; the screen swaps under cover
+  // keyboard users browsing the menu stay on it (on the new page's entry); otherwise the new screen takes focus
+  screenTransition({ onCovered: () => render(true), onDone: () => (navList.contains(document.activeElement) ? menu.focus() : main.focus({ preventScroll: true })) });
+}
+
+function render(entering = false) {
   const { r, params } = route();
   ctx.params = params;
   renderNav(r);
   const y = main.scrollTop;
   const sameView = main.dataset.view === r.path + '?' + params;
-  main.replaceChildren(r.view.render(ctx));
+  const page = r.view.render(ctx);
+  main.replaceChildren(page);
   main.dataset.view = r.path + '?' + params;
+  shown = r.path;
   if (sameView) main.scrollTop = y;
   else {
     main.scrollTop = 0;
     window.scrollTo(0, 0);
+  }
+  if (entering && !reduceMotion()) {
+    // panels slide in from the left on a 42 ms stagger, once per screen change
+    [...page.children].forEach((c, i) => c.style.setProperty('--i', i));
+    main.classList.add('entering');
+    clearTimeout(enterTimer);
+    enterTimer = setTimeout(() => main.classList.remove('entering'), 900);
   }
   renderStatus();
 }
@@ -121,7 +190,7 @@ function renderStatus() {
   syncDot.title = i.user ? (i.state === 'error' ? i.error : 'Synced with your account') : 'Not signed in';
   const f = store.local('focus');
   focusChip.hidden = !f;
-  if (f) focusChip.textContent = `Focus · ${clock(F.remainingSec(f, now()))}`;
+  if (f) focusChip.replaceChildren(h('span.p3-cmd__hint', 'Focus'), clock(F.remainingSec(f, now())));
   topbar.querySelector('.topbar-right').textContent = f ? clock(F.remainingSec(f, now())) : '';
 }
 
@@ -152,7 +221,7 @@ function endFocus(finished) {
   syncBlocker();
   if (finished) {
     notify('Focus finished', session ? `${session.minutes} minutes studied.` : 'Nice work.');
-    toast('Focus session finished');
+    toast('Focus session finished', 'Done');
   }
 }
 
@@ -162,6 +231,7 @@ function tick() {
   if (F.isOver(f, now())) return endFocus(true);
   const el = document.getElementById('focus-timer');
   if (el) el.textContent = clock(F.remainingSec(f, now()));
+  document.querySelector('#focus-gauge .p3-gauge__fill')?.style.setProperty('--v', String(F.remainingSec(f, now()) / (f.minutes * 60)));
   renderStatus();
 }
 
@@ -173,14 +243,15 @@ blocker.onAttempt((a) => {
   const f = store.local('focus');
   if (!f) return;
   if (a.stage === 'warn' || !a.warned) store.local('focus', { ...f, attempts: (f.attempts || 0) + 1 });
-  if (a.stage === 'warn') return toast(`${a.target} is blocked. Close the tab.`);
+  if (a.stage === 'warn') return toast(`${a.target} is blocked. Close the tab.`, 'Blocked');
   overlay?.remove();
   overlay = h(
     'div.block-screen',
     { role: 'alertdialog', 'aria-label': 'Blocked' },
-    h('div.block-box', h('h2', `${a.target} is blocked`), h('p', 'You’re focusing on ', h('b', f.topic || 'studying'), '.'), h('div.timer.small', clock(F.remainingSec(f, now())), ' left'), h('button.primary', { onclick: () => (overlay.remove(), (overlay = null)) }, 'Back to work')),
+    h('div.p3-panel.block-box', h('span.p3-toast__tag', 'Blocked'), h('h2.page-title', a.target), h('p', 'You’re focusing on ', h('b', f.topic || 'studying'), '.'), h('div.timer.small', clock(F.remainingSec(f, now())), ' left'), h('button.primary', { onclick: () => (overlay.remove(), (overlay = null)) }, 'Back to work')),
   );
   document.body.append(overlay);
+  overlay.querySelector('button').focus();
 });
 
 // ---------- boot ----------
@@ -194,7 +265,7 @@ sync.subscribe(() => {
   renderStatus();
   if (route().r.path === 'account') renderSoon('remote');
 });
-addEventListener('hashchange', render);
+addEventListener('hashchange', onHash);
 
 let syncTimer = null;
 function scheduleSync() {
@@ -225,6 +296,12 @@ background.onTray(async (act) => {
 if (store.local('focus') && F.isOver(store.local('focus'), now())) endFocus(true);
 syncBlocker();
 if (!location.hash) history.replaceState(null, '', '#/today');
-render();
+render(true);
+main.focus({ preventScroll: true });
 sync.syncNow();
 if (!isNative) document.body.classList.add('browser');
+
+// once per start: a newer version on GitHub covers the app with the update prompt
+update.checkOnStart();
+// browser build: try the prompt with akechiUpdatePreview() in the console
+if (!isNative) globalThis.akechiUpdatePreview = update.preview;

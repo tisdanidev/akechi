@@ -5,6 +5,7 @@ import { h, header, empty, field, formData, subjectSelect, subjectTag, confirmBo
 import { clock, minutes, shortDate } from '../dates.js';
 import * as F from '../focus.js';
 import { isNative } from '../platform.js';
+import { gauge } from '../../p3kit/p3.js';
 
 export function render(ctx) {
   const f = ctx.store.local('focus');
@@ -22,6 +23,7 @@ function running(ctx, f) {
       h('p.muted', 'Focusing on'),
       h('h2.focus-what', f.topic || 'Study', ' ', subjectTag(store, f.subjectId)),
       h('div.timer', { id: 'focus-timer' }, clock(F.remainingSec(f, ctx.now()))),
+      h('div.focus-gauge', { id: 'focus-gauge' }, gauge('Time', F.remainingSec(f, ctx.now()), f.minutes * 60, { color: 'var(--p3-hi)', text: `${f.minutes} min` })),
       h('p.muted', `${blocked} apps and sites blocked until it ends`, f.attempts ? ` · ${f.attempts} blocked ${f.attempts === 1 ? 'attempt' : 'attempts'}` : ''),
       h(
         'button.danger',

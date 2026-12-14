@@ -1,0 +1,122 @@
+/* ==========================================================================
+   P3 KIT — design tokens
+   Portable: copy this file + p3kit.css into any app and set
+   data-p3-theme on <html> (or any container) to "sees" | "portable" | "darkhour".
+   Colors are estimates tuned for screen use, not sampled game assets.
+   ========================================================================== */
+
+:root,
+[data-p3-theme="sees"] {
+  /* --- palette: the sea of the soul --- */
+  --p3-abyss:      #040d22;   /* page background, deepest water */
+  --p3-deep:       #0a1f4d;   /* raised water, panel base */
+  --p3-tide:       #1f5cc9;   /* the P3 blue: fills, active bars */
+  --p3-hi:         #6fdcff;   /* highlight bar, focus, selection */
+  --p3-ice:        #d3f4ff;   /* secondary text, glows */
+  --p3-white:      #ffffff;   /* primary text */
+  --p3-ink:        #000000;   /* silhouettes, hard shadows, text on hi */
+
+  /* gauges */
+  --p3-hp:         #8fe04a;
+  --p3-sp:         #e477d6;
+  --p3-danger:     #ff4b5c;
+
+  /* alpha surfaces derived from the palette */
+  --p3-panel:      color-mix(in oklab, var(--p3-deep) 78%, transparent);
+  --p3-panel-solid:var(--p3-deep);
+  --p3-line:       color-mix(in oklab, var(--p3-ice) 34%, transparent);
+  --p3-line-soft:  color-mix(in oklab, var(--p3-ice) 14%, transparent);
+  --p3-glow:       color-mix(in oklab, var(--p3-hi) 55%, transparent);
+  --p3-text-dim:   color-mix(in oklab, var(--p3-ice) 62%, var(--p3-deep));
+  --p3-on-hi:      var(--p3-ink);
+
+  /* caustic light colors used by <Abyss> */
+  --p3-caustic-a:  #1e63d6;
+  --p3-caustic-b:  #0b2f7a;
+
+  color-scheme: dark;
+}
+
+/* P3 Portable, second protagonist route: the whole UI turns rose */
+[data-p3-theme="portable"] {
+  --p3-abyss:      #1c0410;
+  --p3-deep:       #4a0b27;
+  --p3-tide:       #d0336f;
+  --p3-hi:         #ff86b3;
+  --p3-ice:        #ffdbe8;
+  --p3-hp:         #9be35a;
+  --p3-sp:         #ffd166;
+  --p3-danger:     #ff5a3c;
+  --p3-caustic-a:  #c42a65;
+  --p3-caustic-b:  #5a0d30;
+}
+
+/* The hidden hour: sickly green sky, blood-red water */
+[data-p3-theme="darkhour"] {
+  --p3-abyss:      #030b06;
+  --p3-deep:       #0d2716;
+  --p3-tide:       #2e8c48;
+  --p3-hi:         #9cf08a;
+  --p3-ice:        #dcf5d4;
+  --p3-hp:         #9cf08a;
+  --p3-sp:         #d94a4a;
+  --p3-danger:     #c8102e;
+  --p3-caustic-a:  #8a0f1c;
+  --p3-caustic-b:  #0d2716;
+}
+
+:root {
+  /* --- type --- */
+  --p3-font:  "Saira Variable", "Saira", "Arial Narrow", sans-serif;
+  --p3-pixel: "Silkscreen", "Courier New", monospace;
+
+  /* width axis does a lot of the work: wide commands, narrow numerals */
+  --p3-wide:    125%;
+  --p3-normal:  100%;
+  --p3-narrow:  62%;
+
+  /* modular scale, ratio 1.333 (perfect fourth), base 16 */
+  --p3-t-xs:   0.75rem;
+  --p3-t-sm:   0.875rem;
+  --p3-t-md:   1rem;
+  --p3-t-lg:   1.333rem;
+  --p3-t-xl:   1.777rem;
+  --p3-t-2xl:  2.369rem;
+  --p3-t-3xl:  3.157rem;
+  --p3-t-hero: clamp(4rem, 11vw, 9rem);
+  /* Silkscreen pixel text: 12px is the floor (crisp and readable); never smaller */
+  --p3-t-px:   12px;
+
+  /* --- space (4px base) --- */
+  --p3-s1: 4px;  --p3-s2: 8px;  --p3-s3: 12px; --p3-s4: 16px;
+  --p3-s5: 24px; --p3-s6: 32px; --p3-s7: 48px; --p3-s8: 64px;
+
+  /* --- shape: no radius; one cut corner is the panel signature --- */
+  --p3-cut: 14px;
+  --p3-cut-sm: 8px;
+  --p3-skew: -8deg;     /* used only for the light bar */
+
+  /* --- motion: water is slow, the cursor is instant --- */
+  --p3-ease-snap:  cubic-bezier(.16, .9, .12, 1);
+  --p3-ease-swell: cubic-bezier(.45, 0, .2, 1);
+  --p3-d-cursor:   90ms;
+  --p3-d-ui:       200ms;
+  --p3-d-enter:    360ms;
+  --p3-stagger:    42ms;
+}
+
+/* Follows the OS setting unless <html data-p3-motion="always">; "reduce" forces it (see motion.ts). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-p3-motion="always"]) {
+    --p3-d-cursor: 0ms;
+    --p3-d-ui: 0ms;
+    --p3-d-enter: 0ms;
+    --p3-stagger: 0ms;
+  }
+}
+:root[data-p3-motion="reduce"] {
+  --p3-d-cursor: 0ms;
+  --p3-d-ui: 0ms;
+  --p3-d-enter: 0ms;
+  --p3-stagger: 0ms;
+}
