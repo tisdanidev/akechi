@@ -148,6 +148,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 2. **`1db1550`: week tiles on Today.** 7 tiles, today first. Verified at 320–1440 px.
 3. **This file** was expanded into the project handbook.
 4. **P3 restyle.** The UI now uses the P3 Kit from `tisdanidev/persona-uis` (copied from its `p3-motion-animations` branch): command-menu sidebar, abyss background, cover/reveal screen transitions, day HUD and plan gauge on Today, a gauge on the focus timer, and an Appearance card on Account (theme and motion). Verified with no sideways overflow at 320–1440 px in all three themes, including dialogs, the drawer and a running focus session.
+5. **`6be102e`: auto-updater and the Android app.** Released as **v0.1.0** (built on this PC, uploaded with `gh release create`): installer, `.sig`, APK, `latest.json`, `latest-android.json`. Both `releases/latest/download/*.json` resolve. The CI secrets aren't set yet.
 
 **Not done yet:**
 
