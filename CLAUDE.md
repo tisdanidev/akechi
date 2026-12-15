@@ -12,7 +12,7 @@ Akechi is a study and life tracker for students, "almost like in Persona". It co
 - **Focus sessions:** they block distracting apps and sites until the timer ends.
 - **Accounts:** sync data between devices.
 
-It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.0**. The feature list comes from `app spec.txt`.
+It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.1**. The feature list comes from `app spec.txt`.
 
 **Togami origin.** The blocker, the auto-updater and the Android app are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed; `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
 
@@ -51,7 +51,10 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - **Android:** `AkechiPlugin.updateLatest` fetches `latest-android.json` ({ version, notes, url }); Rust compares versions; `Updater.kt` downloads the APK and hands it to PackageInstaller. The first time Android asks to allow *Install unknown apps*; the update carries on when Akechi is back in front. Android only installs it if it's signed with the same key.
   - The browser build can show the prompt with `akechiUpdatePreview()` in the console.
 - **Account and sync:**
-  - Supabase over plain `fetch` (`sync.js`), no SDK.
+  - Supabase project `dyvgtjkiuksvqrzqvogs` over plain `fetch` (`sync.js`), no SDK.
+  - **Sign-in is one passphrase**, no email. `passphrase.js` normalises it (NFKC, trim, collapse spaces, lowercase) and runs PBKDF2-SHA256 (salt `akechi/passphrase/v1`, 100k iterations, 48 bytes): 16 bytes → `<hex>@akechi.invalid`, 32 bytes → the password. Same passphrase = same account on desktop, Android and browser. **Changing the salt, iterations or normalisation locks everyone out of their account.**
+  - Sign in = GoTrue password grant. On `invalid_credentials` the Account page asks "New account?", then `createAccount` calls the `passphrase` edge function (creates the user already confirmed, so no mail goes to the fake address; only accepts hex ids) and signs in. A 409 there means it already exists, which is fine.
+  - The Account page shows an account code (`XXXX-XXXX`, from the email) so you can see two devices are on the same account. "Suggest one" makes 5 random words. Minimum 12 characters. There's no reset.
   - Local-first: the app works signed out, and anything made before signing in is uploaded.
   - Signing into a different account clears the other account's local data.
 
@@ -67,20 +70,22 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
     - Pushes through PostgREST upsert (`on_conflict=user_id,kind,id`, `Prefer: resolution=merge-duplicates`).
     - Pulls by `synced_at` with a 10 s overlap.
     - Works in pages of 500, and refreshes the token 60 s before it expires.
-  - **`js/config.js`:** the Supabase URL and anon key. Both are **empty for now**, which means no sync. The Account page can set a server per device for testing.
+  - **`js/config.js`:** the Supabase URL and publishable key (`sb_publishable_…`, public by design). The Account page can set another server per device for testing.
+  - **`js/passphrase.js`:** passphrase → credentials, with a pure-JS PBKDF2 fallback (same bytes) because `crypto.subtle` doesn't exist on the plain-http LAN dev build. Also `accountCode` and `suggest`.
   - **Pure logic:** `js/dates.js`, `js/srs.js` and `js/focus.js`, tested in `test/logic.test.js`.
   - **`js/platform.js`:** the boundary to native code (blocker, notify, Accessibility on macOS and Android, updater, Android system bars, tray/heartbeat), with browser stand-ins.
   - **`js/update.js`:** the update check and the full-screen update prompt.
   - **`js/main.js`:** the app shell and the rest of the wiring.
-    - The shell has a topbar, a drawer sidebar on mobile, and a fixed sidebar at ≥900 px.
+    - The shell has a fixed sidebar (command menu) at ≥900 px. Below that there's a topbar plus the **dock**: a round button in the bottom-right corner opens the menu as a revolver wheel tucked into that corner (`p3kit/revolver.js`, pin at 225°, tap a chamber to open its page). Chambers use `ROUTES[].short` labels.
     - Hash routing covers `#/today`, `#/calendar?month=&day=`, `#/exams`, `#/cards?deck=&study=1`, `#/focus?plan=`, `#/blocking`, `#/subjects` and `#/account`.
     - It also runs the focus clock, shows the blocked-attempt screen, and schedules sync: debounced 2.5 s, every 60 s, and on online/visibility events.
   - **`js/views/*.js`:** one file per page. Each re-renders the whole page from the store.
   - **`js/ui.js`:** the `h('tag.class', props, ...children)` DOM helper, plus `dialog` (a `p3-modal` panel), `confirmBox`, `toast(text, tag)` (a `p3-toast` banner), `choice` (shoulder tabs) and the theme helpers (`THEMES`, `getTheme`, `applyTheme`; saved per device under `akechi.theme`).
-  - **`styles.css`:** maps every page onto the P3 Kit tokens (`--p3-*`); mobile first. Plain `<button>`s get the `p3-btn` look through a `:where(button:not([class*='p3-']))` base, so classed buttons (`.week-tile`, `.cal-day`, `.stat`, `.deck-open`) reset it.
+  - **`styles.css`:** maps every page onto the P3 Kit tokens (`--p3-*`); mobile first. Plain `<button>`s get the `p3-btn` look through a `:where(button:not([class*='p3-']))` base, so classed buttons (`.week-tile`, `.cal-day`, `.stat`, `.deck-open`, `.dock-toggle`) reset it.
 - **`app/p3kit/`:** the P3 Kit from `tisdanidev/persona-uis` (`p3/src/p3kit`).
   - `tokens.css` and `p3kit.css` are copied **unchanged**; re-copy them to pick up kit updates.
   - `fonts.css` + `fonts/`: Saira Variable (wdth axis) and Silkscreen woff2 files bundled from fontsource, so the desktop app needs no network. OFL licences are next to them.
+  - `revolver.js`: a vanilla port of the kit's `Revolver` with the same coast/settle/spring physics (no framer-motion); used for the phone menu.
   - `p3.js`: a vanilla port of the React-only parts: motion preference (`p3-motion` in localStorage), `abyss()` + `fizz()`, `screenTransition()`, `shatter()`, `dayHud()`, `gauge()`, `keys()` and `roving()` (the light-bar cursor).
 - **`src-tauri/`:**
   - `blocker.rs`: a native thread that polls the foreground window every 400 ms. On Windows it reads browser address bars with UI Automation. It emits `blocked-attempt` and is configured with `blocker_sync`.
@@ -92,9 +97,10 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - `gen/android/`: the Android project (Gradle), committed. Akechi's Kotlin is in `app/src/main/java/dev/tisdani/akechi/`: `AkechiPlugin.kt`, `BlockService.kt` (Accessibility service: the app in front, the browser's address bar, pushing it away), `Updater.kt` (+ `UpdateReceiver`), `MainActivity.kt` (insets, back button, notification permission). The CLI regenerates `generated/`, `jniLibs`, `tauri.*` and `assets/tauri.conf.json` (all gitignored).
 - **`.github/workflows/release.yml`:** builds Windows and Android in CI and publishes a release with `latest.json` and `latest-android.json` (needs the four secrets below).
 - **`scripts/latest-json.mjs`, `scripts/latest-android.mjs`:** write the two update manifests (CI uses the Android one; the Windows one is for releases built on this PC).
-- **`supabase/schema.sql`:**
+- **`supabase/functions/passphrase/index.ts`:** the edge function that creates accounts. Deployed with `verify_jwt: false` because the publishable key isn't a JWT; it uses the service-role key from its own env.
+- **`supabase/schema.sql`** (applied to the project as migration `akechi_records`):
   - One `records` table with primary key `(user_id, kind, id)`.
-  - RLS limits rows to `auth.uid()`.
+  - RLS limits rows to `(select auth.uid())`. Only `authenticated` has table grants, so anon reads get 401.
   - The `records_newer_wins` trigger keeps the newer `updated_at` and stamps `synced_at`.
 - **`test/logic.test.js`:** node:test tests for dates, SRS, focus, the store and sync (with a mock fetch).
 
@@ -114,6 +120,12 @@ cargo check             # in src-tauri/, should pass with no warnings
 #   -> src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
 ```
 
+## Tools (MCP servers)
+
+- **Supabase** (project scope, in `.mcp.json`, committed): the hosted Supabase MCP for project ref `dyvgtjkiuksvqrzqvogs` (docs, account, database, debugging, development, functions, branching). Sign in with `/mcp` → supabase (OAuth); no key is stored in the repo. Use it to run `supabase/schema.sql`, read the project URL and anon key, and check sync against the real database.
+- **Playwright** (user scope, all projects): `@playwright/mcp` for driving a real browser. Prefer it for UI checks over the puppeteer scratch scripts.
+- **GitHub CLI:** `C:/Program Files/GitHub CLI/gh.exe`, signed in as `tisdanidev`. It isn't on the Bash PATH; call it by full path.
+
 ## Releasing
 
 The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), **never in the repo**: the updater key pair (`akechi-updater.key`, no password) and the Android keystore (`akechi-release.jks`, alias `akechi`). If either is lost, installed copies on that platform can never update again. For local Android builds, copy its `keystore.properties` to `src-tauri/gen/android/` (gitignored).
@@ -131,7 +143,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
   - Radius 0, one cut corner per panel, skew `--p3-skew`. Black text only on `--p3-hi`.
   - The skewed highlight is the only selection state (menu cursor, selected week tile, selected calendar day).
   - Top-level page changes use `screenTransition` (swap in `onCovered`); in-page changes have no transition; `shatter` is only for theme changes.
-  - Keyboard: ↑/↓ moves in the menu, Enter/→ opens, Esc toggles between page and menu (on phones it opens the drawer), 1–8 jump to a page.
+  - Keyboard: ↑/↓ moves in the menu, Enter/→ opens, Esc toggles between page and menu (on phones it opens and closes the wheel; ←/→ turn it), 1–8 jump to a page.
 - **Phone and PC:** the UI must work from 320 px up, with touch and mouse.
 - **Nothing may scroll sideways:**
   - Grid tracks use `minmax(0, 1fr)`.
@@ -149,10 +161,20 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 3. **This file** was expanded into the project handbook.
 4. **P3 restyle.** The UI now uses the P3 Kit from `tisdanidev/persona-uis` (copied from its `p3-motion-animations` branch): command-menu sidebar, abyss background, cover/reveal screen transitions, day HUD and plan gauge on Today, a gauge on the focus timer, and an Appearance card on Account (theme and motion). Verified with no sideways overflow at 320–1440 px in all three themes, including dialogs, the drawer and a running focus session.
 5. **`6be102e`: auto-updater and the Android app.** Released as **v0.1.0** (built on this PC, uploaded with `gh release create`): installer, `.sig`, APK, `latest.json`, `latest-android.json`. Both `releases/latest/download/*.json` resolve. The CI secrets aren't set yet.
+6. **Phone menu wheel.** The left drawer is replaced by the kit's mobile dock: a round button bottom-right that opens a revolver wheel. Verified at 320/390/768 px (keyboard, tap, flick; no sideways scroll). Not on a real phone yet. Shipped in v0.1.1.
+
+7. **Passphrase accounts and live sync.** Schema applied, `passphrase` edge function deployed, config filled in. Verified against the real project:
+   - Two devices with the same passphrase (different case and spacing) got the same user and each other's data.
+   - Another passphrase sees nothing, and anon reads get 401.
+   - The Account page works at 320–1440 px with no sideways scroll, including sign-in from the plain-http LAN build (JS PBKDF2 path, ~1.3 s in Edge).
+   - Test accounts were deleted afterwards.
+   - Released as **v0.1.1** together with the phone menu wheel (built on this PC, uploaded with `gh release create`). The APK's signing certificate matches v0.1.0's. Not tried inside the installed desktop or Android apps yet.
 
 **Not done yet:**
 
-- **Owner setup:** the owner must create a Supabase project, run `supabase/schema.sql`, and fill in `app/js/config.js`. Sync has only been tested against a mock fetch, never a real Supabase project.
+- **Sync in the native builds:** the Tauri desktop and Android builds haven't signed in yet. Both load from `http://tauri.localhost`, Supabase allows any origin, and the Android manifest has INTERNET. Installed 0.1.0 copies should get it through the auto-updater.
+- **Supabase advisor warnings:** `public.rls_auto_enable()` was in the project before Akechi's schema. It's a SECURITY DEFINER function that anon and authenticated can call. Leaked-password protection is off, which doesn't matter here because passwords are derived.
+- **CI secrets:** `TAURI_SIGNING_PRIVATE_KEY`, `ANDROID_KEYSTORE`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` aren't set on the repo, so the Release workflow can't run yet (values in the signing folder's README.txt).
 - **Later features:** Togami's quit penalties; macOS in the Release workflow (the updater already supports it).
 - **Android on a real phone:** the APK builds, but blocking and the updater haven't been tried on a device in this project.
 - **Real-device testing:** the desktop blocker hasn't been run on real hardware in this project; `cargo check` only.
@@ -170,9 +192,13 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 - **Test command.** `node --test test/` doesn't work here; use `node --test test/*.test.js`, which is what `npm test` runs.
 - **Stale Vite servers.** Stopping the background task doesn't always kill Vite, and old servers keep ports 5173/5174 so the new one moves to another port. Find them with `Get-NetTCPConnection -LocalPort 5173` and `Stop-Process` the PID.
 - **Git identity.** The repo had no git identity. `user.name`/`user.email` are set locally in the repo config.
+- **Playwright MCP needs Chrome**, which isn't installed here. The puppeteer + Edge route below works.
+- **Backticks in `node -e` via Bash** get run as shell commands. Edit Markdown with the Edit tool.
 - **UI checks.** The overflow checks use puppeteer-core driving the installed Edge (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`) from a scratch folder; puppeteer isn't a project dependency.
   - Set `p3-motion` to `reduce` in localStorage before checking layouts, or the screen transition covers the page for ~0.8 s after each navigation.
-  - To close the mobile drawer, click the scrim at `(width-5, 400)`, because the drawer covers the scrim's left side.
+  - The phone menu opens with `.dock-toggle`; Esc closes it. Chambers that sit off screen can't be tapped, so press arrow keys or tap visible ones.
   - To end a running focus session, use `.focus-run .row button`.
   - Seed data by writing `akechi.state.v1` to localStorage, then reload.
-- **Bash and `rm`.** A Bash heredoc that contained `rm` was blocked by the safety check. Write scratch files with the Write tool instead.
+- **Bash heredocs.** One that contained `rm` was blocked by the safety check, and a long JS heredoc failed with an unmatched-quote error. Write files with the Write tool instead.
+- **Revolver taps on touch.** `revolver.js` calls `preventDefault()` on pointerdown. Without it, a tap that fires and closes the phone menu gets a follow-up mousedown on the now-inert wheel, and focus drops to `<body>` instead of the new page.
+- **Android resources.** XML comments can't contain `--`, so writing a token name like `--p3-abyss` in `colors.xml` breaks the APK build.

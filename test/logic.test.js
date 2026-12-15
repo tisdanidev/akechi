@@ -5,6 +5,7 @@ import { newCard, review, dueCards, preview } from '../app/js/srs.js';
 import * as F from '../app/js/focus.js';
 import { createStore } from '../app/js/store.js';
 import { createSync } from '../app/js/sync.js';
+import { credentials, pbkdf2, accountCode, suggest } from '../app/js/passphrase.js';
 
 const DAY = 86_400_000;
 
@@ -160,13 +161,58 @@ test('sync: sign in, push, pull', async () => {
   store.put('decks', { name: 'Bio' });
   // another device's row waiting on the server
   server.rows.push({ user_id: 'u1', kind: 'subjects', id: 's1', data: { name: 'Physics' }, updated_at: 9, deleted: false, synced_at: new Date(1_600_000_000_000).toISOString() });
-  const sync = createSync({ store, fetch, storage, now: () => 1_700_000_000_000 });
+  const derive = async (phrase) => ({ id: 'x', email: 'a@b.c', password: phrase });
+  const sync = createSync({ store, fetch, storage, now: () => 1_700_000_000_000, derive });
   assert.equal(sync.configured(), true);
-  assert.equal(await sync.signIn('a@b.c', 'secret1'), true);
+  assert.equal(await sync.signIn('secret phrase'), true);
   assert.equal(sync.info().user.email, 'a@b.c');
   assert.equal(sync.info().state, 'ok');
   assert.equal(store.pending().length, 0);
   assert.equal(server.rows.find((r) => r.kind === 'decks').data.name, 'Bio');
   assert.equal(store.get('subjects', 's1').name, 'Physics');
   assert.ok(calls.includes('POST /auth/v1/token') && calls.includes('POST /rest/v1/records'));
+});
+
+test('sync: a new passphrase asks first, then makes the account', async () => {
+  const calls = [];
+  let exists = false;
+  const fetch = async (url, opts) => {
+    const u = new URL(url);
+    calls.push(opts.method + " " + u.pathname);
+    const body = opts.body && JSON.parse(opts.body);
+    const res = (status, out) => ({ ok: status < 300, status, text: async () => (out ? JSON.stringify(out) : '') });
+    if (u.pathname === '/functions/v1/passphrase') {
+      assert.deepEqual(body, { id: 'abc', password: 'pw' });
+      exists = true;
+      return res(200, { ok: true });
+    }
+    if (u.pathname === '/auth/v1/token') {
+      if (!exists) return res(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+      return res(200, { access_token: 'tok', refresh_token: 'ref', expires_in: 3600, user: { id: 'u9', email: 'abc@akechi.invalid' } });
+    }
+    return res(200, []);
+  };
+  const storage = memStorage();
+  storage.setItem('akechi.server', JSON.stringify({ url: 'https://example.supabase.co', key: 'pk' }));
+  const store = createStore({ storage, clock: () => 5 });
+  const sync = createSync({ store, fetch, storage, derive: async () => ({ id: 'abc', email: 'abc@akechi.invalid', password: 'pw' }) });
+  assert.equal(await sync.signIn('new phrase here'), false);
+  assert.equal(sync.info().user, null);
+  assert.equal(await sync.createAccount('new phrase here'), true);
+  assert.equal(sync.info().user.id, 'u9');
+  assert.deepEqual(calls.slice(0, 3), ['POST /auth/v1/token', 'POST /functions/v1/passphrase', 'POST /auth/v1/token']);
+});
+
+test('passphrase: same account everywhere, with or without WebCrypto', async () => {
+  const { pbkdf2Sync } = await import('node:crypto');
+  const a = await credentials('  Tiger   LOTUS river ');
+  const b = await credentials('tiger lotus river', { subtle: null });
+  assert.deepEqual(a, b);
+  assert.match(a.email, /^[0-9a-f]{32}@akechi\.invalid$/);
+  assert.match(a.password, /^[0-9a-f]{64}$/);
+  const enc = new TextEncoder();
+  assert.equal(Buffer.from(pbkdf2(enc.encode('x'.repeat(70)), enc.encode('salt'), 50, 48)).toString('hex'), pbkdf2Sync('x'.repeat(70), 'salt', 50, 48, 'sha256').toString('hex'));
+  assert.notEqual((await credentials('tiger lotus rivers')).id, a.id);
+  assert.equal(accountCode(a.email), (a.id.slice(0, 4) + '-' + a.id.slice(4, 8)).toUpperCase());
+  assert.equal(suggest(() => 0).split(' ').length, 5);
 });

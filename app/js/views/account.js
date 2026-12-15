@@ -1,16 +1,25 @@
 // Account: sign in or up to sync between devices; sync status.
 
-import { h, header, field, formData, toast, dialog, choice, THEMES, getTheme, applyTheme } from '../ui.js';
+import { h, header, field, formData, toast, dialog, confirmBox, choice, THEMES, getTheme, applyTheme } from '../ui.js';
+import { normalize, suggest, accountCode, MIN_LENGTH } from '../passphrase.js';
 import { getMotionPref, setMotionPref } from '../../p3kit/p3.js';
 
-let mode = 'in'; // 'in' | 'up'
 let busy = false;
 let error = '';
+let shown = false; // passphrase visible
+let draft = ''; // keeps the field's text across re-renders
 
 export function render(ctx) {
   const { sync } = ctx;
   const info = sync.info();
-  return h('section.page', header('Account', info.user ? `Signed in as ${info.user.email}` : 'Sign in to sync between your phone and computer.'), info.user ? signedIn(ctx, info) : signIn(ctx), appearance(ctx), server(ctx));
+  const code = info.user && accountCode(info.user.email);
+  return h(
+    'section.page',
+    header('Account', info.user ? (code ? `Signed in · account ${code}` : `Signed in as ${info.user.email}`) : 'Sign in to sync between your phone and computer.'),
+    info.user ? signedIn(ctx, info) : signIn(ctx),
+    appearance(ctx),
+    server(ctx),
+  );
 }
 
 function signIn(ctx) {
@@ -18,19 +27,51 @@ function signIn(ctx) {
   if (!sync.configured()) {
     return h('div.card', h('h2', 'Syncing isn’t set up'), h('p.muted', 'This build has no sync server. Everything is saved on this device. A server can be set below for testing.'));
   }
+  const input = h('input', {
+    name: 'phrase',
+    type: shown ? 'text' : 'password',
+    required: true,
+    value: draft,
+    autocomplete: 'current-password',
+    autocapitalize: 'off',
+    autocorrect: 'off',
+    spellcheck: false,
+    oninput: (e) => (draft = e.target.value),
+  });
   const form = h(
     'form.stack',
     {
       onsubmit: async (e) => {
         e.preventDefault();
-        const f = formData(e.target);
+        const phrase = draft;
+        if (normalize(phrase).length < MIN_LENGTH) {
+          error = `Use at least ${MIN_LENGTH} characters. A few random words work well.`;
+          return ctx.refresh();
+        }
         busy = true;
         error = '';
         ctx.refresh();
         try {
-          const ok = mode === 'in' ? await sync.signIn(f.email.trim(), f.password) : await sync.signUp(f.email.trim(), f.password);
-          if (!ok) toast('Check your email to confirm your account, then sign in.');
-          if (!ok) mode = 'in';
+          let ok = await sync.signIn(phrase);
+          if (!ok) {
+            busy = false;
+            ctx.refresh();
+            const make = await confirmBox(
+              'New account?',
+              'No account uses this passphrase yet. Make one with it? Write the passphrase down: it’s the only way into your account, and it can’t be reset. To join an account you already have, cancel and check the spelling.',
+              'Make account',
+            );
+            if (make) {
+              busy = true;
+              ctx.refresh();
+              ok = await sync.createAccount(phrase);
+            }
+          }
+          if (ok) {
+            draft = '';
+            shown = false;
+            toast('Signed in. This device now syncs with your account.', 'Synced');
+          }
         } catch (err) {
           error = err.message;
         }
@@ -38,24 +79,34 @@ function signIn(ctx) {
         ctx.refresh();
       },
     },
-    field('Email', h('input', { name: 'email', type: 'email', required: true, autocomplete: 'email' })),
-    field('Password', h('input', { name: 'password', type: 'password', required: true, minlength: 6, autocomplete: mode === 'in' ? 'current-password' : 'new-password' })),
-    error && h('p.error', error),
-    h('button.primary.wide', { type: 'submit', disabled: busy }, busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create account'),
+    field('Passphrase', input),
     h(
-      'button.link',
-      {
-        type: 'button',
-        onclick: () => {
-          mode = mode === 'in' ? 'up' : 'in';
-          error = '';
-          ctx.refresh();
+      'div.row.wrap',
+      h('button', { type: 'button', onclick: () => ((shown = !shown), ctx.refresh()) }, shown ? 'Hide' : 'Show'),
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: () => {
+            draft = suggest();
+            shown = true;
+            error = '';
+            ctx.refresh();
+          },
         },
-      },
-      mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in',
+        'Suggest one',
+      ),
     ),
+    error && h('p.error', error),
+    h('button.primary.wide', { type: 'submit', disabled: busy }, busy ? 'Please wait…' : 'Sign in'),
   );
-  return h('div.card', h('h2', mode === 'in' ? 'Sign in' : 'Create account'), h('p.muted', 'What you already have on this device is added to the account.'), form);
+  return h(
+    'div.card',
+    h('h2', 'Sign in'),
+    h('p.muted', 'One passphrase is your whole account. Type the same one on your computer and your phone and they share everything. A new passphrase makes a new account; what you already have on this device is added to it.'),
+    h('p.hint', 'Capitals and extra spaces don’t matter. There’s no reset, so keep it somewhere safe.'),
+    form,
+  );
 }
 
 function signedIn(ctx, info) {
@@ -122,9 +173,9 @@ function server(ctx) {
           toast('Saved on this device', 'Saved');
         },
       },
-      h('p.muted', 'A Supabase project URL and anon key, saved on this device only. See supabase/schema.sql.'),
+      h('p.muted', 'A Supabase project URL and publishable key, saved on this device only. See supabase/.'),
       field('Project URL', h('input', { name: 'url', type: 'url', value: s?.url || '', placeholder: 'https://xxxx.supabase.co' })),
-      field('Anon key', h('input', { name: 'key', value: s?.key || '' })),
+      field('Publishable key', h('input', { name: 'key', value: s?.key || '' })),
       h('div.row.end', h('button.primary', { type: 'submit' }, 'Save')),
     ),
   );

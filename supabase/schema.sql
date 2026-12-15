@@ -1,5 +1,6 @@
 -- Akechi account sync. Run once in the Supabase SQL editor of a new project,
--- then put the project URL and anon key in app/js/config.js.
+-- deploy supabase/functions/passphrase (accounts are made there, already
+-- confirmed), then put the project URL and publishable key in app/js/config.js.
 --
 -- Every record the app makes (subjects, exams, study plans, focus sessions,
 -- decks, cards, settings) is one row. `updated_at` is the client's edit time
@@ -21,15 +22,19 @@ create index if not exists records_pull on public.records (user_id, synced_at);
 
 alter table public.records enable row level security;
 
+revoke all on public.records from anon;
+grant select, insert, update, delete on public.records to authenticated;
+
 drop policy if exists "own records" on public.records;
 create policy "own records" on public.records
   for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- The newer edit wins: an upsert carrying an older updated_at leaves the row alone.
 create or replace function public.records_newer_wins() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' and new.updated_at < old.updated_at then
     return old;

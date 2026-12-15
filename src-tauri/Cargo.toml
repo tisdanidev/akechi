@@ -1,6 +1,6 @@
 [package]
 name = "akechi"
-version = "0.1.0"
+version = "0.1.1"
 description = "A study and life tracker for students"
 edition = "2021"
 publish = false

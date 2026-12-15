@@ -1,5 +1,7 @@
 // Accounts and syncing through Supabase, over plain HTTPS (no SDK).
-//   auth:  email + password (GoTrue: /auth/v1/signup, /auth/v1/token)
+//   auth:  one passphrase. passphrase.js derives an email + password from it;
+//          the `passphrase` edge function makes the account the first time
+//          and GoTrue's password grant signs in (/auth/v1/token).
 //   data:  one `records` table (PostgREST: /rest/v1/records), one row per
 //          record: (user_id, kind, id, data, updated_at, deleted, synced_at).
 //          Row-level security limits every account to its own rows.
@@ -8,6 +10,7 @@
 // the server (a trigger ignores older writes) and here (store.applyRemote).
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { credentials } from './passphrase.js';
 
 const AUTH_KEY = 'akechi.auth';
 const SERVER_KEY = 'akechi.server';
@@ -15,7 +18,7 @@ const SERVER_KEY = 'akechi.server';
 const OVERLAP_MS = 10_000;
 const PAGE = 500;
 
-export function createSync({ store, fetch = globalThis.fetch.bind(globalThis), storage = globalThis.localStorage, now = () => Date.now() }) {
+export function createSync({ store, fetch = globalThis.fetch.bind(globalThis), storage = globalThis.localStorage, now = () => Date.now(), derive = credentials }) {
   const read = (k) => {
     try {
       return JSON.parse(storage.getItem(k) || 'null');
@@ -61,6 +64,7 @@ export function createSync({ store, fetch = globalThis.fetch.bind(globalThis), s
       const msg = data?.msg || data?.error_description || data?.message || data?.error || `Error ${res.status}`;
       const err = new Error(msg);
       err.status = res.status;
+      err.code = data?.error_code || data?.code;
       throw err;
     }
     return data;
@@ -166,13 +170,28 @@ export function createSync({ store, fetch = globalThis.fetch.bind(globalThis), s
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    /** Resolves to true when signed in, false when the email must be confirmed first. */
-    async signUp(email, password) {
-      const data = await call('/auth/v1/signup', { method: 'POST', body: { email, password } });
-      return signedIn(data);
+    /**
+     * Signs in with a passphrase. Resolves to true when signed in, or false when
+     * no account uses that passphrase yet (then ask, and call createAccount).
+     */
+    async signIn(phrase) {
+      const c = await derive(phrase);
+      try {
+        return await signedIn(await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: c.email, password: c.password } }));
+      } catch (e) {
+        if (e.status === 400 && (e.code === 'invalid_credentials' || /invalid login/i.test(e.message))) return false;
+        throw e;
+      }
     },
-    async signIn(email, password) {
-      return signedIn(await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
+    /** Makes a new account for a passphrase and signs into it. */
+    async createAccount(phrase) {
+      const c = await derive(phrase);
+      try {
+        await call('/functions/v1/passphrase', { method: 'POST', body: { id: c.id, password: c.password } });
+      } catch (e) {
+        if (e.status !== 409) throw e; // 409: it exists already (made on another device meanwhile)
+      }
+      return signedIn(await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: c.email, password: c.password } }));
     },
     /** Signs out. With `erase`, this device's copy of the account's data goes too. */
     async signOut(erase) {

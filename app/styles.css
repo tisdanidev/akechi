@@ -96,37 +96,115 @@ p {
   line-height: 1;
 }
 
+/* the side menu is desktop only; phones get the dock below */
 .sidebar {
+  display: none;
   position: fixed;
   z-index: 40;
   inset: 0 auto 0 0;
-  width: min(300px, 86vw);
-  display: flex;
+  flex-direction: column;
   flex-direction: column;
   gap: var(--p3-s4);
   padding: calc(var(--p3-s5) + env(safe-area-inset-top)) var(--p3-s4) var(--p3-s5) var(--p3-s5);
-  background: color-mix(in oklab, var(--p3-abyss) 88%, transparent);
   backdrop-filter: blur(10px);
   box-shadow: inset -1px 0 0 var(--p3-line-soft);
-  transform: translateX(-100%);
-  visibility: hidden;
-  transition: transform var(--p3-d-ui) var(--p3-ease-snap), visibility var(--p3-d-ui);
   overflow-y: auto;
   overflow-x: hidden;
 }
-.drawer-open .sidebar {
-  transform: none;
-  visibility: visible;
+
+/* ---------- phone menu: a round button on the hub of a corner-tucked command cylinder ---------- */
+/* (the kit's mobile dock) The hub sits --dock-hub from the bottom-right corner, so
+   about a quarter of the wheel hangs off screen; the button sits on the hub. */
+.dock {
+  --dock-size: 340px;
+  --dock-hub: 76px;
+  --dock-btn: 60px;
 }
-.scrim {
-  display: none;
-}
-.drawer-open .scrim {
-  display: block;
+.dock-scrim {
   position: fixed;
   inset: 0;
-  z-index: 30;
-  background: color-mix(in oklab, var(--p3-abyss) 60%, transparent);
+  z-index: 44;
+  background: color-mix(in oklab, var(--p3-abyss) 72%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--p3-d-ui) linear;
+}
+.dock-wheel {
+  position: fixed;
+  z-index: 45;
+  right: calc(var(--dock-hub) + env(safe-area-inset-right, 0px) - var(--dock-size) / 2);
+  bottom: calc(var(--dock-hub) + env(safe-area-inset-bottom, 0px) - var(--dock-size) / 2);
+  /* closed: wound back and shrunk into the hub */
+  transform: rotate(-120deg) scale(0.2);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform var(--p3-d-enter) var(--p3-ease-snap), opacity var(--p3-d-ui) linear, visibility 0s linear var(--p3-d-enter);
+}
+.dock-wheel .p3-revolver__readout {
+  display: none; /* the button covers the hub */
+}
+/* eight chambers: smaller type so "Calendar" and "Subjects" fit a chamber */
+.dock-wheel .p3-revolver__chamber {
+  font-size: 0.8rem;
+  font-stretch: 105%;
+}
+.dock[data-open='true'] .dock-scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+.dock[data-open='true'] .dock-wheel {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition: transform var(--p3-d-enter) var(--p3-ease-snap), opacity var(--p3-d-ui) linear, visibility 0s;
+}
+.dock-toggle {
+  position: fixed;
+  z-index: 46;
+  right: calc(var(--dock-hub) + env(safe-area-inset-right, 0px) - var(--dock-btn) / 2);
+  bottom: calc(var(--dock-hub) + env(safe-area-inset-bottom, 0px) - var(--dock-btn) / 2);
+  width: var(--dock-btn);
+  height: var(--dock-btn);
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  gap: 5px;
+  background: var(--p3-tide);
+  border: 0;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--p3-line), 0 0 24px var(--p3-glow);
+  transition: background var(--p3-d-ui), box-shadow var(--p3-d-ui);
+  clip-path: none; /* undo the plain-button look (cut corner, hover wipe) */
+}
+.dock-toggle::before {
+  display: none;
+}
+.dock-toggle:focus-visible {
+  outline: 2px solid var(--p3-hi);
+  outline-offset: 3px;
+}
+/* three skewed bars, like the gauges; they fold into an X when open */
+.dock-toggle i {
+  display: block;
+  width: 22px;
+  height: 3px;
+  background: var(--p3-white);
+  transform: skewX(var(--p3-skew));
+  transition: transform var(--p3-d-ui) var(--p3-ease-snap), opacity var(--p3-d-cursor) linear;
+}
+.dock[data-open='true'] .dock-toggle {
+  background: var(--p3-abyss);
+  box-shadow: inset 0 0 0 1px var(--p3-hi);
+}
+.dock[data-open='true'] .dock-toggle i:nth-child(1) {
+  transform: translateY(8px) rotate(45deg);
+}
+.dock[data-open='true'] .dock-toggle i:nth-child(2) {
+  opacity: 0;
+}
+.dock[data-open='true'] .dock-toggle i:nth-child(3) {
+  transform: translateY(-8px) rotate(-45deg);
 }
 
 .brand {
@@ -218,7 +296,8 @@ p {
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
-  padding: var(--p3-s4) var(--p3-s4) calc(var(--p3-s6) + env(safe-area-inset-bottom));
+  /* the bottom clears the menu button */
+  padding: var(--p3-s4) var(--p3-s4) calc(132px + env(safe-area-inset-bottom));
 }
 .p3-root .main:focus-visible {
   outline: none;
@@ -226,14 +305,12 @@ p {
 
 @media (min-width: 900px) {
   .topbar,
-  .scrim {
+  .dock {
     display: none !important;
   }
   .sidebar {
-    transform: none;
-    visibility: visible;
+    display: flex;
     width: var(--sidebar);
-    transition: none;
     background: color-mix(in oklab, var(--p3-abyss) 55%, transparent);
   }
   .sidebar .p3-keys {

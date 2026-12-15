@@ -5,6 +5,7 @@ import { createStore } from './store.js';
 import { createSync } from './sync.js';
 import { h, confirmBox, toast, applyTheme, getTheme } from './ui.js';
 import { abyss, screenTransition, roving, keys, reduceMotion } from '../p3kit/p3.js';
+import { revolver } from '../p3kit/revolver.js';
 import { clock } from './dates.js';
 import * as F from './focus.js';
 import { blocker, notify, background, isNative } from './platform.js';
@@ -18,13 +19,14 @@ import * as subjects from './views/subjects.js';
 import * as account from './views/account.js';
 import * as update from './update.js';
 
+// `short` labels the chambers of the phone's menu wheel, which fit about 8 characters
 const ROUTES = [
   { path: 'today', label: 'Today', view: today },
   { path: 'calendar', label: 'Calendar', view: calendar },
   { path: 'exams', label: 'Exams', view: exams },
-  { path: 'cards', label: 'Flashcards', view: cards },
+  { path: 'cards', label: 'Flashcards', short: 'Cards', view: cards },
   { path: 'focus', label: 'Focus', view: focus },
-  { path: 'blocking', label: 'Blocking', view: blocking },
+  { path: 'blocking', label: 'Blocking', short: 'Block', view: blocking },
   { path: 'subjects', label: 'Subjects', view: subjects },
   { path: 'account', label: 'Account', view: account },
 ];
@@ -62,6 +64,7 @@ applyTheme(getTheme());
 
 const main = h('main.main', { id: 'main', tabindex: -1 });
 const syncDot = h('span.sync-dot', { 'aria-hidden': true });
+const topSyncDot = h('span.sync-dot', { 'aria-hidden': true });
 const focusChip = h('button.focus-chip', { hidden: true, onclick: () => ctx.go('#/focus') });
 
 // the camp menu: a light bar snaps to the cursor; the cursor returns to the open page
@@ -72,7 +75,7 @@ const navList = h('ul.p3-cmd.p3-cmd--compact.nav', h('span.p3-lightbar'), navBut
 const menu = roving(
   navList,
   navButtons.map((li) => li.firstChild),
-  { onConfirm: (i) => openRoute(i), onCancel: () => (document.body.classList.contains('drawer-open') ? setDrawer(false) : main.focus()) },
+  { onConfirm: (i) => openRoute(i), onCancel: () => main.focus() },
 );
 const activeIndex = () => ROUTES.indexOf(route().r);
 navList.addEventListener('pointerleave', () => !navList.contains(document.activeElement) && menu.set(activeIndex()));
@@ -86,36 +89,53 @@ const sidebar = h(
   focusChip,
   keys([['↑↓', 'Move'], ['Enter', 'Open'], ['Esc', 'Menu']]),
 );
-const scrim = h('div.scrim', { onclick: () => setDrawer(false) });
-const topbar = h(
-  'header.topbar',
-  h('button.icon.menu-btn', { 'aria-label': 'Menu', onclick: () => setDrawer(true) }, '☰'),
-  h('span.topbar-title'),
-  h('span.topbar-right'),
-);
-document.body.append(abyss(), h('div.app', topbar, sidebar, scrim, main));
+const topbar = h('header.topbar', h('span.topbar-title'), topSyncDot, h('span.topbar-right'));
+
+// phones: the command cylinder, tucked into the bottom-right corner, opens from a
+// round button on its hub (the kit's mobile dock). Desktop keeps the side menu.
+const wheel = revolver({
+  label: 'Main',
+  options: ROUTES.map((r) => r.short || r.label),
+  index: 0,
+  size: 340,
+  pin: 225,
+  tapToFire: true,
+  onFire: (i) => openRoute(i),
+});
+const wheelBox = h('div.dock-wheel', { inert: true }, wheel.el);
+const dockToggle = h('button.dock-toggle', { type: 'button', 'aria-label': 'Open menu', 'aria-expanded': 'false', onclick: () => setDock(!dockOpen()) }, h('i'), h('i'), h('i'));
+const dock = h('div.dock', h('div.dock-scrim', { 'aria-hidden': true, onclick: () => setDock(false, false) }), wheelBox, dockToggle);
+document.body.append(abyss(), h('div.app', topbar, sidebar, main), dock);
 
 const wide = matchMedia('(min-width: 900px)');
+const dockOpen = () => dock.dataset.open === 'true';
 
-function setDrawer(open) {
-  document.body.classList.toggle('drawer-open', open);
-  if (open) menu.focus();
+function setDock(open, refocus = true) {
+  dock.dataset.open = String(open);
+  wheelBox.inert = !open;
+  dockToggle.setAttribute('aria-expanded', String(open));
+  dockToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  wheel.set(activeIndex());
+  // the chamber at the pin takes focus, so ←/→ and Enter work straight away
+  if (open) requestAnimationFrame(() => wheel.focus());
+  else if (refocus) dockToggle.focus();
 }
+wide.addEventListener('change', () => wide.matches && dockOpen() && setDock(false, false));
 
 function openRoute(i) {
-  setDrawer(false);
+  if (dockOpen()) setDock(false, false);
   ctx.go(`#/${ROUTES[i].path}`);
 }
 
-// Esc backs out to the menu; 1–8 jump straight to a page
+// Esc backs out to the menu (the wheel on phones); 1–8 jump straight to a page
 document.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open], .block-screen')) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   if (e.key === 'Escape') {
-    if (document.body.classList.contains('drawer-open')) return setDrawer(false), main.focus();
+    if (dockOpen()) return setDock(false);
     if (typing) e.target.blur();
     if (wide.matches) menu.focus();
-    else setDrawer(true);
+    else setDock(true);
   } else if (!typing && /^[1-9]$/.test(e.key) && ROUTES[e.key - 1]) {
     openRoute(e.key - 1);
   }
@@ -123,6 +143,7 @@ document.addEventListener('keydown', (e) => {
 
 function renderNav(current) {
   if (!navList.contains(document.activeElement)) menu.set(ROUTES.indexOf(current));
+  if (!dockOpen()) wheel.set(ROUTES.indexOf(current));
   navButtons.forEach((li, i) => {
     if (ROUTES[i] === current) li.firstChild.dataset.page = 'true';
     else delete li.firstChild.dataset.page;
@@ -186,8 +207,10 @@ main.addEventListener('focusout', () => {
 
 function renderStatus() {
   const i = sync.info();
-  syncDot.className = 'sync-dot ' + (i.user ? i.state : 'off');
-  syncDot.title = i.user ? (i.state === 'error' ? i.error : 'Synced with your account') : 'Not signed in';
+  for (const dot of [syncDot, topSyncDot]) {
+    dot.className = 'sync-dot ' + (i.user ? i.state : 'off');
+    dot.title = i.user ? (i.state === 'error' ? i.error : 'Synced with your account') : 'Not signed in';
+  }
   const f = store.local('focus');
   focusChip.hidden = !f;
   if (f) focusChip.replaceChildren(h('span.p3-cmd__hint', 'Focus'), clock(F.remainingSec(f, now())));
