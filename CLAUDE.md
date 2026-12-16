@@ -175,7 +175,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
    - Test accounts were deleted afterwards.
    - Released as **v0.1.1** together with the phone menu wheel (built on this PC, uploaded with `gh release create`). The APK's signing certificate matches v0.1.0's. Not tried inside the installed desktop or Android apps yet.
 
-8. **Summary page** (v0.1.2): hours per subject for a day, week, month or all time. Also fixed `h()` in `ui.js`: `style: { '--c': … }` was silently dropped by `Object.assign(el.style, …)`, so subject tag colours and the menu's `--i` were never applied; it now uses `setProperty` for custom properties. Tested with the Playwright MCP: every range and the arrows give the right totals, no sideways scroll on any page at 320–1440 px, the phone wheel fits 9 chambers.
+8. **Summary page** (v0.1.2): hours per subject for a day, week, month or all time. Also fixed `h()` in `ui.js`: `style: { '--c': … }` was silently dropped by `Object.assign(el.style, …)`, so subject tag colours and the menu's `--i` were never applied; it now uses `setProperty` for custom properties. Tested with the Playwright MCP: every range and the arrows give the right totals, no sideways scroll on any page at 320–1440 px, the phone wheel fits 9 chambers. Released as **v0.1.2** (built on this PC, uploaded with `gh release create`); the APK certificate matches v0.1.1's and both `releases/latest/download/*.json` show 0.1.2.
 
 **Not done yet:**
 
