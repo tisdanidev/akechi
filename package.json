@@ -1,7 +1,7 @@
 {
   "name": "akechi",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A study and life tracker for students: exams, a study calendar, flashcards, focus sessions with app and site blocking, and account sync.",
   "type": "module",
   "scripts": {

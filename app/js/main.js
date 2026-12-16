@@ -14,6 +14,7 @@ import * as calendar from './views/calendar.js';
 import * as exams from './views/exams.js';
 import * as cards from './views/cards.js';
 import * as focus from './views/focus.js';
+import * as summary from './views/summary.js';
 import * as blocking from './views/blocking.js';
 import * as subjects from './views/subjects.js';
 import * as account from './views/account.js';
@@ -26,6 +27,7 @@ const ROUTES = [
   { path: 'exams', label: 'Exams', view: exams },
   { path: 'cards', label: 'Flashcards', short: 'Cards', view: cards },
   { path: 'focus', label: 'Focus', view: focus },
+  { path: 'summary', label: 'Summary', view: summary },
   { path: 'blocking', label: 'Blocking', short: 'Block', view: blocking },
   { path: 'subjects', label: 'Subjects', view: subjects },
   { path: 'account', label: 'Account', view: account },
@@ -127,7 +129,7 @@ function openRoute(i) {
   ctx.go(`#/${ROUTES[i].path}`);
 }
 
-// Esc backs out to the menu (the wheel on phones); 1–8 jump straight to a page
+// Esc backs out to the menu (the wheel on phones); 1–9 jump straight to a page
 document.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open], .block-screen')) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;

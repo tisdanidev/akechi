@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayKey, addDays, daysBetween, monthGrid, shiftMonth, relDays, clock, minutes } from '../app/js/dates.js';
+import { dayKey, addDays, daysBetween, monthGrid, shiftMonth, relDays, clock, minutes, periodRange, shiftPeriod } from '../app/js/dates.js';
 import { newCard, review, dueCards, preview } from '../app/js/srs.js';
 import * as F from '../app/js/focus.js';
 import { createStore } from '../app/js/store.js';
@@ -73,6 +73,28 @@ test('focus sessions', () => {
   const done = F.toSession(f, t0 + 40 * 60_000);
   assert.deepEqual([done.minutes, done.completed], [25, true]);
   assert.deepEqual(F.minutesByDay([done, early]), { '2026-12-12': 35 });
+});
+
+test('summary periods and minutes per subject', () => {
+  // 2026-12-16 is a Wednesday
+  assert.deepEqual(periodRange('day', '2026-12-16'), { from: '2026-12-16', to: '2026-12-16' });
+  assert.deepEqual(periodRange('week', '2026-12-16'), { from: '2026-12-14', to: '2026-12-20' });
+  assert.deepEqual(periodRange('week', '2026-12-20'), { from: '2026-12-14', to: '2026-12-20' }); // Sunday ends the week
+  assert.deepEqual(periodRange('month', '2024-02-10'), { from: '2024-02-01', to: '2024-02-29' });
+  assert.deepEqual(periodRange('all', '2026-12-16'), { from: null, to: null });
+  assert.equal(shiftPeriod('week', '2026-12-16', -1), '2026-12-09');
+  assert.equal(shiftPeriod('month', '2026-12-31', 1), '2027-01-01');
+  assert.equal(shiftPeriod('day', '2026-12-31', 1), '2027-01-01');
+  const ss = [
+    { date: '2026-12-16', subjectId: 'bio', minutes: 30 },
+    { date: '2026-12-15', subjectId: 'chem', minutes: 50 },
+    { date: '2026-12-16', subjectId: 'bio', minutes: 25 },
+    { date: '2026-11-30', subjectId: 'chem', minutes: 100 },
+    { date: '2026-12-16', subjectId: null, minutes: 10 },
+  ];
+  assert.deepEqual(F.minutesBySubject(ss, '2026-12-16', '2026-12-16'), [{ subjectId: 'bio', minutes: 55 }, { subjectId: null, minutes: 10 }]);
+  assert.deepEqual(F.minutesBySubject(ss, '2026-12-14', '2026-12-20'), [{ subjectId: 'bio', minutes: 55 }, { subjectId: 'chem', minutes: 50 }, { subjectId: null, minutes: 10 }]);
+  assert.deepEqual(F.minutesBySubject(ss)[0], { subjectId: 'chem', minutes: 150 });
 });
 
 test('blocklist entries and config', () => {

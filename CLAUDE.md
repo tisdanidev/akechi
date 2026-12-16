@@ -12,7 +12,7 @@ Akechi is a study and life tracker for students, "almost like in Persona". It co
 - **Focus sessions:** they block distracting apps and sites until the timer ends.
 - **Accounts:** sync data between devices.
 
-It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.1**. The feature list comes from `app spec.txt`.
+It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.2**. The feature list comes from `app spec.txt`.
 
 **Togami origin.** The blocker, the auto-updater and the Android app are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed; `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
 
@@ -36,6 +36,11 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - Blocking stays on until the timer ends, and the time goes to the calendar.
   - Ending early still logs the time, marked "ended early". Sessions under 1 minute are dropped.
   - Finishing a planned block marks it done automatically.
+- **Summary** (`views/summary.js`, `#/summary?range=day|week|month|all&at=YYYY-MM-DD`):
+  - Time studied on each subject, from the `sessions` records, with shoulder tabs for Day, Week (Monday first), Month and All time. Default: this week.
+  - ‹ › step to earlier periods; › is disabled on the current one. `at` is any day in the period and is clamped to today.
+  - Stats (total, sessions, days studied or subjects) and one coloured bar per subject, longest first. Sessions without a subject show as "No subject", deleted subjects as "Removed subject".
+  - Logic: `periodRange`/`shiftPeriod` in `dates.js`, `minutesBySubject` in `focus.js`.
 - **Blocking:**
   - One list of sites and apps, plus an allowlist. The list is locked during a session.
   - Rules are the same as Togami: tabs get a 5 s grace, then Ctrl+W / ⌘W; apps get WM_CLOSE; then a 30 s cooldown.
@@ -77,7 +82,7 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - **`js/update.js`:** the update check and the full-screen update prompt.
   - **`js/main.js`:** the app shell and the rest of the wiring.
     - The shell has a fixed sidebar (command menu) at ≥900 px. Below that there's a topbar plus the **dock**: a round button in the bottom-right corner opens the menu as a revolver wheel tucked into that corner (`p3kit/revolver.js`, pin at 225°, tap a chamber to open its page). Chambers use `ROUTES[].short` labels.
-    - Hash routing covers `#/today`, `#/calendar?month=&day=`, `#/exams`, `#/cards?deck=&study=1`, `#/focus?plan=`, `#/blocking`, `#/subjects` and `#/account`.
+    - Hash routing covers `#/today`, `#/calendar?month=&day=`, `#/exams`, `#/cards?deck=&study=1`, `#/focus?plan=`, `#/summary?range=&at=`, `#/blocking`, `#/subjects` and `#/account`.
     - It also runs the focus clock, shows the blocked-attempt screen, and schedules sync: debounced 2.5 s, every 60 s, and on online/visibility events.
   - **`js/views/*.js`:** one file per page. Each re-renders the whole page from the store.
   - **`js/ui.js`:** the `h('tag.class', props, ...children)` DOM helper, plus `dialog` (a `p3-modal` panel), `confirmBox`, `toast(text, tag)` (a `p3-toast` banner), `choice` (shoulder tabs) and the theme helpers (`THEMES`, `getTheme`, `applyTheme`; saved per device under `akechi.theme`).
@@ -143,7 +148,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
   - Radius 0, one cut corner per panel, skew `--p3-skew`. Black text only on `--p3-hi`.
   - The skewed highlight is the only selection state (menu cursor, selected week tile, selected calendar day).
   - Top-level page changes use `screenTransition` (swap in `onCovered`); in-page changes have no transition; `shatter` is only for theme changes.
-  - Keyboard: ↑/↓ moves in the menu, Enter/→ opens, Esc toggles between page and menu (on phones it opens and closes the wheel; ←/→ turn it), 1–8 jump to a page.
+  - Keyboard: ↑/↓ moves in the menu, Enter/→ opens, Esc toggles between page and menu (on phones it opens and closes the wheel; ←/→ turn it), 1–9 jump to a page.
 - **Phone and PC:** the UI must work from 320 px up, with touch and mouse.
 - **Nothing may scroll sideways:**
   - Grid tracks use `minmax(0, 1fr)`.
@@ -170,6 +175,8 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
    - Test accounts were deleted afterwards.
    - Released as **v0.1.1** together with the phone menu wheel (built on this PC, uploaded with `gh release create`). The APK's signing certificate matches v0.1.0's. Not tried inside the installed desktop or Android apps yet.
 
+8. **Summary page** (v0.1.2): hours per subject for a day, week, month or all time. Also fixed `h()` in `ui.js`: `style: { '--c': … }` was silently dropped by `Object.assign(el.style, …)`, so subject tag colours and the menu's `--i` were never applied; it now uses `setProperty` for custom properties. Tested with the Playwright MCP: every range and the arrows give the right totals, no sideways scroll on any page at 320–1440 px, the phone wheel fits 9 chambers.
+
 **Not done yet:**
 
 - **Sync in the native builds:** the Tauri desktop and Android builds haven't signed in yet. Both load from `http://tauri.localhost`, Supabase allows any origin, and the Android manifest has INTERNET. Installed 0.1.0 copies should get it through the auto-updater.
@@ -192,7 +199,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 - **Test command.** `node --test test/` doesn't work here; use `node --test test/*.test.js`, which is what `npm test` runs.
 - **Stale Vite servers.** Stopping the background task doesn't always kill Vite, and old servers keep ports 5173/5174 so the new one moves to another port. Find them with `Get-NetTCPConnection -LocalPort 5173` and `Stop-Process` the PID.
 - **Git identity.** The repo had no git identity. `user.name`/`user.email` are set locally in the repo config.
-- **Playwright MCP needs Chrome**, which isn't installed here. The puppeteer + Edge route below works.
+- **Playwright MCP needs Chrome** at `%LOCALAPPDATA%/Google/Chrome/Application/chrome.exe`. Installing real Chrome fails (needs admin), so that folder is a junction to Playwright's Chromium (`%LOCALAPPDATA%/ms-playwright/chromium-1259/chrome-win64`, from `npx playwright install chromium`). If the MCP says Chrome is missing again, re-point the junction to the newest `chromium-*`. It can only write screenshots inside the repo (`.playwright-mcp/`, gitignored).
 - **Backticks in `node -e` via Bash** get run as shell commands. Edit Markdown with the Edit tool.
 - **UI checks.** The overflow checks use puppeteer-core driving the installed Edge (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`) from a scratch folder; puppeteer isn't a project dependency.
   - Set `p3-motion` to `reduce` in localStorage before checking layouts, or the screen transition covers the page for ~0.8 s after each navigation.

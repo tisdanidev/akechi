@@ -11,3 +11,4 @@ src-tauri/gen/schemas/
 keystore.properties
 # local release files
 release/
+.playwright-mcp/

@@ -88,3 +88,26 @@ export function clock(sec) {
   const s = sec % 60;
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
+
+/** The date keys a summary period covers, inclusive: the day itself, its Monday-first
+ *  week, its calendar month, or everything (`from`/`to` null) for 'all'. */
+export function periodRange(range, at) {
+  if (range === 'day') return { from: at, to: at };
+  if (range === 'week') {
+    const from = addDays(at, -((fromKey(at).getDay() + 6) % 7));
+    return { from, to: addDays(from, 6) };
+  }
+  if (range === 'month') {
+    const month = at.slice(0, 7);
+    return { from: month + '-01', to: addDays(shiftMonth(month, 1) + '-01', -1) };
+  }
+  return { from: null, to: null };
+}
+
+/** `at` moved by n periods (days, weeks or months). */
+export function shiftPeriod(range, at, n) {
+  if (range === 'day') return addDays(at, n);
+  if (range === 'week') return addDays(at, 7 * n);
+  if (range === 'month') return shiftMonth(at.slice(0, 7), n) + '-01';
+  return at;
+}

@@ -65,3 +65,15 @@ export function cleanEntry(text, kind) {
 
 /** Does a typed entry look like a website (has a dot, no spaces)? */
 export const looksLikeSite = (text) => /^[^\s]+\.[a-z]{2,}([/?#].*)?$/i.test(text.trim().replace(/^[a-z]+:\/\//i, ''));
+
+/** Minutes studied per subject between two date keys (inclusive; null = no limit),
+ *  most first. Sessions without a subject are grouped under subjectId null. */
+export function minutesBySubject(sessions, from = null, to = null) {
+  const by = new Map();
+  for (const s of sessions) {
+    if ((from && s.date < from) || (to && s.date > to)) continue;
+    const id = s.subjectId || null;
+    by.set(id, (by.get(id) || 0) + (Number(s.minutes) || 0));
+  }
+  return [...by].filter(([, m]) => m > 0).map(([subjectId, minutes]) => ({ subjectId, minutes })).sort((a, b) => b.minutes - a.minutes);
+}

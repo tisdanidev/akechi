@@ -1483,3 +1483,65 @@ details.card[open] summary {
 .update-actions .primary {
   min-width: 10em;
 }
+
+/* ---------- summary ---------- */
+
+.period-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--p3-s2);
+  margin-top: var(--p3-s3);
+}
+.period-nav button {
+  flex: none;
+  min-width: 44px;
+}
+.period-nav .period {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-weight: 700;
+  font-style: italic;
+  font-stretch: var(--p3-wide);
+  overflow-wrap: anywhere;
+}
+.subj-row {
+  display: grid;
+  gap: var(--p3-s1);
+}
+.subj-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--p3-s2);
+  min-width: 0;
+}
+.subj-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.subj-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.subj-pct {
+  flex: none;
+  min-width: 3.5ch;
+  text-align: right;
+  font-size: var(--p3-t-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.subj-bar {
+  height: 10px;
+  background: var(--p3-panel);
+  box-shadow: inset 0 0 0 1px var(--p3-line-soft);
+  transform: skewX(var(--p3-skew));
+  overflow: hidden;
+}
+.subj-bar span {
+  display: block;
+  height: 100%;
+  background: var(--c);
+}
