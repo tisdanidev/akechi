@@ -12,7 +12,7 @@ Akechi is a study and life tracker for students, "almost like in Persona". It co
 - **Focus sessions:** they block distracting apps and sites until the timer ends.
 - **Accounts:** sync data between devices.
 
-It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.2** released; the files already say 0.1.3 for the next release. The feature list comes from `app spec.txt`.
+It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.3**. The feature list comes from `app spec.txt`.
 
 **Togami origin.** The blocker, the auto-updater and the Android app are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed; `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
 
@@ -186,8 +186,8 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 
 8. **Summary page** (v0.1.2): hours per subject for a day, week, month or all time. Also fixed `h()` in `ui.js`: `style: { '--c': … }` was silently dropped by `Object.assign(el.style, …)`, so subject tag colours and the menu's `--i` were never applied; it now uses `setProperty` for custom properties. Tested with the Playwright MCP: every range and the arrows give the right totals, no sideways scroll on any page at 320–1440 px, the phone wheel fits 9 chambers. Released as **v0.1.2** (built on this PC, uploaded with `gh release create`); the APK certificate matches v0.1.1's and both `releases/latest/download/*.json` show 0.1.2.
 
-9. **`7d208d1`: flashcard folders.** A `folders` kind, a Folder field on decks, and Folders | Subjects tabs that group the deck list. Verified with no sideways scroll at 320–1440 px. Pushed, not released.
-10. **Three-pile review and Practise** (not committed yet; version already bumped to 0.1.3): the review screen in `views/study.js` with swipe/keys/buttons, Undo, Motion animations, and Practise for decks with nothing due. Verified with the Playwright MCP: every swipe case (including flicks via dispatched pointer events), keys, Undo, practice leaving schedules untouched, no sideways scroll at 320–1440 px in all three themes, no console errors. Not tried on a real touch device yet.
+9. **`7d208d1`: flashcard folders.** A `folders` kind, a Folder field on decks, and Folders | Subjects tabs that group the deck list. Verified with no sideways scroll at 320–1440 px. Released in v0.1.3.
+10. **`20485ab`: three-pile review and Practise** (v0.1.3): the review screen in `views/study.js` with swipe/keys/buttons, Undo, Motion animations, and Practise for decks with nothing due. Verified with the Playwright MCP: every swipe case (including flicks via dispatched pointer events), keys, Undo, practice leaving schedules untouched, no sideways scroll at 320–1440 px in all three themes, no console errors. Not tried on a real touch device yet. Released as **v0.1.3** together with folders (built on this PC, uploaded with `gh release create`): the installer's signature key ID matches the updater pubkey, the APK certificate matches v0.1.2's, and both `releases/latest/download/*.json` show 0.1.3. Afterwards the build caches were cleared (`cargo clean`, Android build outputs, the old `release/` folder), so the next build starts cold (~8 min for Windows).
 
 **Not done yet:**
 
@@ -220,6 +220,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
   - Seed data by writing `akechi.state.v1` to localStorage, then reload.
 - **Bash heredocs.** One that contained `rm` was blocked by the safety check, and a long JS heredoc failed with an unmatched-quote error. Write files with the Write tool instead.
 - **`h()` and read-only properties.** `h()` assigns any prop that exists on the element (`el[k] = v`), so `dataset: {...}` throws in a module (it's read-only). Use `'data-x': value` attributes instead.
+- **`gh release create --target`** needs a full commit hash or a branch name; a short hash fails with "target_commitish is invalid". Checking `releases/latest/download/*` straight after uploading can cache a 404 or the old version for a few minutes; add `?t=<now>` to see the real state.
 - **Testing swipes.** Playwright's `page.mouse` is too slow between moves to register a flick; dispatch `PointerEvent`s from `browser_evaluate` about 8 ms apart instead. Synthetic pointers log a harmless `setPointerCapture` NotFoundError (it's in a try now).
 - **Revolver taps on touch.** `revolver.js` calls `preventDefault()` on pointerdown. Without it, a tap that fires and closes the phone menu gets a follow-up mousedown on the now-inert wheel, and focus drops to `<body>` instead of the new page.
 - **Android resources.** XML comments can't contain `--`, so writing a token name like `--p3-abyss` in `colors.xml` breaks the APK build.
