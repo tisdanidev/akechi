@@ -12,7 +12,7 @@ Akechi is a study and life tracker for students, "almost like in Persona". It co
 - **Focus sessions:** they block distracting apps and sites until the timer ends.
 - **Accounts:** sync data between devices.
 
-It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.2**. The feature list comes from `app spec.txt`.
+It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.2** released; the files already say 0.1.3 for the next release. The feature list comes from `app spec.txt`.
 
 **Togami origin.** The blocker, the auto-updater and the Android app are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed; `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
 
@@ -48,7 +48,13 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
 - **Flashcards:**
   - Decks (optionally in a folder and tied to a subject) and cards.
   - Folders are their own record kind (`folders`, just a name). The deck list has shoulder tabs to group decks by **Folders** or **Subjects** (`#/cards?by=folder|subject`, last choice saved per device under `akechi.cards.by`). Ungrouped decks go under "No folder" / "No subject" at the end. Empty folders still show. Each group has "Add deck" (pre-fills that folder or subject); folders also have "Edit folder". Deleting a folder keeps its decks and leaves them without a folder. Grouping logic: `groupDecks` in `views/cards.js`.
-  - Review uses an SM-2 variant in `srs.js` with again/hard/good/easy grades.
+  - **Review** (`views/study.js`, `#/cards?deck=&study=1`): one card at a time, Quizlet-style. Tap/click/Space flips it (3D flip), and you sort it into one of three piles: **Bad** (swipe left, ←), **Kinda** (swipe straight up or down, ↑/↓), **Good** (swipe right, →), or tap the pile buttons. **Undo** (button, Z or Backspace) puts the last card back on top with its old schedule.
+    - Swipe rules (constants at the top of `study.js`): left/right sort after 30% of the card's width (80–140 px) or a quick flick. Kinda is made deliberately harder: the swipe must stay within about ±25° of vertical (`KINDA_CONE`) and go 1.3× as far (`KINDA_REACH`), so taps and sloppy diagonals never land in it. Less than 8 px of movement is a tap (flip). While dragging, a stamp on the card and the lit pile button show where it will go.
+    - Piles map onto the SM-2 grades in `srs.js` (`PILE_GRADE`: bad → again, kinda → hard, good → good; `easy` is no longer offered). Old schedules carry on unchanged.
+    - **Only due cards are rescheduled.** Sorting a card that isn't due is practice and writes nothing. So **Practise** (`&all=1`: every card in the deck, shuffled) can redo a finished deck without moving its real reviews. Decks with nothing due show Practise instead of Review.
+    - The done screen shows the three pile counts, and offers Undo, "Go again with the N Bad cards" (round 2: those cards aren't due any more, so it's practice), Practise all, and Back to deck.
+    - Animation: Motion (`app/vendor/motion.js`) motion values for the card's x/y/tilt/scale and flip; springs for snap-back and arrival, a 0.38 s spring to throw the card off. `reduceMotion()` turns these off (the card still follows your finger).
+    - While a drag or throw is running, `busy()` (exported through `cards.js`) makes `main.js` hold back re-renders from remote sync; any later render picks them up.
 - **Subjects:** a name and colour, used by exams, plans and decks.
 - **Auto-update** (`js/update.js`, `system.rs`):
   - Checked once each time Akechi starts (`update.checkOnStart()` at the end of `main.js`). Offline or no release: nothing happens.
@@ -85,9 +91,10 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
     - The shell has a fixed sidebar (command menu) at ≥900 px. Below that there's a topbar plus the **dock**: a round button in the bottom-right corner opens the menu as a revolver wheel tucked into that corner (`p3kit/revolver.js`, pin at 225°, tap a chamber to open its page). Chambers use `ROUTES[].short` labels.
     - Hash routing covers `#/today`, `#/calendar?month=&day=`, `#/exams`, `#/cards?deck=&study=1`, `#/focus?plan=`, `#/summary?range=&at=`, `#/blocking`, `#/subjects` and `#/account`.
     - It also runs the focus clock, shows the blocked-attempt screen, and schedules sync: debounced 2.5 s, every 60 s, and on online/visibility events.
-  - **`js/views/*.js`:** one file per page. Each re-renders the whole page from the store.
+  - **`js/views/*.js`:** one file per page. Each re-renders the whole page from the store. `study.js` is the review screen, used by `cards.js`. A view can export `busy()` to hold back remote re-renders (see Review), and call `ctx.settle()` when it's done.
+- **`app/vendor/motion.js`:** Motion 14.14.0 (motion.dev, Framer Motion's vanilla build; MIT, licence next to it), bundled by `npm run vendor:motion` (`scripts/vendor-motion.mjs`, esbuild) down to `animate`, `motionValue` and `spring`. Committed, because Tauri embeds `app/` as it is and can't resolve npm imports. To upgrade, bump `motion` in `package.json` (exact version, at least two weeks old) and re-run the script.
   - **`js/ui.js`:** the `h('tag.class', props, ...children)` DOM helper, plus `dialog` (a `p3-modal` panel), `confirmBox`, `toast(text, tag)` (a `p3-toast` banner), `choice` (shoulder tabs) and the theme helpers (`THEMES`, `getTheme`, `applyTheme`; saved per device under `akechi.theme`).
-  - **`styles.css`:** maps every page onto the P3 Kit tokens (`--p3-*`); mobile first. Plain `<button>`s get the `p3-btn` look through a `:where(button:not([class*='p3-']))` base, so classed buttons (`.week-tile`, `.cal-day`, `.stat`, `.deck-open`, `.dock-toggle`) reset it.
+  - **`styles.css`:** maps every page onto the P3 Kit tokens (`--p3-*`); mobile first. Plain `<button>`s get the `p3-btn` look through a `:where(button:not([class*='p3-']))` base, so classed buttons (`.week-tile`, `.cal-day`, `.stat`, `.deck-open`, `.dock-toggle`) reset it. Review-pile colours: `--bad` (`--p3-danger`), `--good` (`--p3-hp`) and `--kinda`, a new colour set per theme at the top of the file.
 - **`app/p3kit/`:** the P3 Kit from `tisdanidev/persona-uis` (`p3/src/p3kit`).
   - `tokens.css` and `p3kit.css` are copied **unchanged**; re-copy them to pick up kit updates.
   - `fonts.css` + `fonts/`: Saira Variable (wdth axis) and Silkscreen woff2 files bundled from fontsource, so the desktop app needs no network. OFL licences are next to them.
@@ -117,6 +124,7 @@ npm install
 npm run dev -- --host   # what the owner uses: Vite on the whole network (http://<pc-ip>:5173), for phones too
 npm test                # node:test logic tests
 npm run test:rules      # blocker rule tests (Rust, compiles rules.rs alone)
+npm run vendor:motion   # rebuild app/vendor/motion.js after changing the motion version
 npx tauri dev           # desktop app
 npx tauri build         # Windows installer (nsis); signs updates if TAURI_SIGNING_PRIVATE_KEY is set
 cargo check             # in src-tauri/, should pass with no warnings
@@ -178,6 +186,9 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 
 8. **Summary page** (v0.1.2): hours per subject for a day, week, month or all time. Also fixed `h()` in `ui.js`: `style: { '--c': … }` was silently dropped by `Object.assign(el.style, …)`, so subject tag colours and the menu's `--i` were never applied; it now uses `setProperty` for custom properties. Tested with the Playwright MCP: every range and the arrows give the right totals, no sideways scroll on any page at 320–1440 px, the phone wheel fits 9 chambers. Released as **v0.1.2** (built on this PC, uploaded with `gh release create`); the APK certificate matches v0.1.1's and both `releases/latest/download/*.json` show 0.1.2.
 
+9. **`7d208d1`: flashcard folders.** A `folders` kind, a Folder field on decks, and Folders | Subjects tabs that group the deck list. Verified with no sideways scroll at 320–1440 px. Pushed, not released.
+10. **Three-pile review and Practise** (not committed yet; version already bumped to 0.1.3): the review screen in `views/study.js` with swipe/keys/buttons, Undo, Motion animations, and Practise for decks with nothing due. Verified with the Playwright MCP: every swipe case (including flicks via dispatched pointer events), keys, Undo, practice leaving schedules untouched, no sideways scroll at 320–1440 px in all three themes, no console errors. Not tried on a real touch device yet.
+
 **Not done yet:**
 
 - **Sync in the native builds:** the Tauri desktop and Android builds haven't signed in yet. Both load from `http://tauri.localhost`, Supabase allows any origin, and the Android manifest has INTERNET. Installed 0.1.0 copies should get it through the auto-updater.
@@ -189,7 +200,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 
 ## Known issues
 
-- **Study state carries over.** In `views/cards.js`, study-mode state (`revealed`, `reviewedThisRun`) is module-level, so it persists across hash navigation. A revealed answer stays revealed when you come back. This is intended for now, but surprising in tests.
+- **Review sessions carry over.** The session in `views/study.js` (queue, piles, undo history, flipped) is module-level, so leaving with Stop and coming back by URL resumes it. Review/Practise buttons always start a new one, and a reload starts fresh. Surprising in tests: seed data, then reload.
 - **Remote changes wait.** Re-rendering after a remote sync is deferred while an input has focus, so remote changes appear only after you leave the field.
 - **Unrecognised day param.** On Today, `?day=` values outside the 7-day window quietly fall back to today.
 
@@ -208,5 +219,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
   - To end a running focus session, use `.focus-run .row button`.
   - Seed data by writing `akechi.state.v1` to localStorage, then reload.
 - **Bash heredocs.** One that contained `rm` was blocked by the safety check, and a long JS heredoc failed with an unmatched-quote error. Write files with the Write tool instead.
+- **`h()` and read-only properties.** `h()` assigns any prop that exists on the element (`el[k] = v`), so `dataset: {...}` throws in a module (it's read-only). Use `'data-x': value` attributes instead.
+- **Testing swipes.** Playwright's `page.mouse` is too slow between moves to register a flick; dispatch `PointerEvent`s from `browser_evaluate` about 8 ms apart instead. Synthetic pointers log a harmless `setPointerCapture` NotFoundError (it's in a try now).
 - **Revolver taps on touch.** `revolver.js` calls `preventDefault()` on pointerdown. Without it, a tap that fires and closes the phone menu gets a follow-up mousedown on the now-inert wheel, and focus drops to `<body>` instead of the new page.
 - **Android resources.** XML comments can't contain `--`, so writing a token name like `--p3-abyss` in `colors.xml` breaks the APK build.

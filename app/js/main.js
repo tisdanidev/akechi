@@ -55,6 +55,12 @@ const ctx = {
     else location.hash = hash;
   },
   refresh: () => render(),
+  /** A view that held back remote changes (its busy() said so) calls this once it's done. */
+  settle() {
+    if (!deferred) return;
+    deferred = false;
+    render();
+  },
   startFocus,
   endFocus: () => endFocus(false),
   simulateBlock: (t) => blocker.simulate(t, t.includes('.') ? 'site' : 'app'),
@@ -167,6 +173,7 @@ function onHash() {
 }
 
 function render(entering = false) {
+  deferred = false; // a full render shows everything, held-back changes included
   const { r, params } = route();
   ctx.params = params;
   renderNav(r);
@@ -191,10 +198,14 @@ function render(entering = false) {
   renderStatus();
 }
 
-/** A change from another device mustn't wipe what's being typed: wait for blur. */
+/**
+ * A change from another device mustn't wipe what's being typed (wait for blur)
+ * or a card being swiped (the view's busy() says so; it calls ctx.settle() after).
+ */
 function renderSoon(source) {
   const a = document.activeElement;
-  if (source === 'remote' && a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
+  const typing = a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  if (source === 'remote' && (typing || route().r.view.busy?.())) {
     deferred = true;
     return;
   }

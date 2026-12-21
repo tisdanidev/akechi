@@ -14,8 +14,22 @@
   --danger: var(--p3-danger);
   --ok: var(--p3-hp);
   --exam: var(--p3-sp);
+  /* review piles: Bad and Good reuse the kit's gauge colours; Kinda is new (per theme below) */
+  --bad: var(--p3-danger);
+  --good: var(--p3-hp);
   --sidebar: 264px;
   --topbar: 56px;
+}
+
+:root,
+[data-p3-theme='sees'] {
+  --kinda: #ffc24b;
+}
+[data-p3-theme='portable'] {
+  --kinda: #ffd166;
+}
+[data-p3-theme='darkhour'] {
+  --kinda: #e8b93a;
 }
 
 html,
@@ -1286,63 +1300,333 @@ button.stat:focus-visible .l {
 .flash .meta {
   margin-top: var(--p3-s1);
 }
+/* ---------- review: a card at a time, three piles ---------- */
+
 .study {
-  max-width: 680px;
+  max-width: 640px;
   width: 100%;
   margin: 0 auto;
-}
-.flashcard {
-  min-height: 240px;
-  display: grid;
-  align-content: center;
   gap: var(--p3-s4);
-  text-align: center;
-  font-size: var(--p3-t-lg);
-  padding: var(--p3-s6) var(--p3-s4);
 }
-.flashcard hr {
-  width: 100%;
-  height: 3px;
-  border: 0;
-  margin: 0;
-  background: linear-gradient(90deg, transparent, var(--p3-hi), transparent);
-  transform: skewX(var(--p3-skew));
+.study-progress .p3-gauge {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
-.grades {
+.study-progress .p3-gauge__value {
+  font-stretch: var(--p3-narrow);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the stack: the card on top, up to two peeking out underneath */
+.fc-stage {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-bottom: var(--p3-s4);
+}
+.fc-stage::before,
+.fc-stage::after {
+  content: '';
+  grid-area: 1 / 1;
+  background: var(--p3-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--p3-line-soft);
+  clip-path: polygon(0 0, calc(100% - var(--p3-cut)) 0, 100% var(--p3-cut), 100% 100%, 0 100%);
+  transform-origin: 50% 100%;
+}
+.fc-stage::before {
+  transform: translateY(16px) scale(0.92);
+  opacity: 0.45;
+}
+.fc-stage::after {
+  transform: translateY(8px) scale(0.96);
+  opacity: 0.75;
+}
+.fc-stage[data-under='0']::before,
+.fc-stage[data-under='0']::after,
+.fc-stage[data-under='1']::before {
+  content: none;
+}
+
+.fc {
+  --lean: 0;
+  --lean-c: var(--p3-hi);
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+  display: grid;
+  min-width: 0;
+  perspective: 1400px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+.fc.dragging {
+  cursor: grabbing;
+}
+.fc:focus-visible {
+  outline: none;
+}
+.fc[data-lean='good'] { --lean-c: var(--good); }
+.fc[data-lean='bad'] { --lean-c: var(--bad); }
+.fc[data-lean='kinda'] { --lean-c: var(--kinda); }
+
+.fc-flip {
+  display: grid;
+  min-width: 0;
+  transform-style: preserve-3d;
+}
+.fc-face {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--p3-s3);
+  min-width: 0;
+  min-height: clamp(260px, 48vh, 440px);
+  padding: var(--p3-s4) var(--p3-s4) var(--p3-s4) calc(var(--p3-s4) + 3px);
+  background: var(--p3-panel-solid);
+  /* the panel signature (3px rule on the left) takes the pile colour as the card leans */
+  box-shadow:
+    inset 3px 0 0 var(--lean-c),
+    inset 0 0 0 calc(1px + var(--lean) * 2px) color-mix(in oklab, var(--lean-c) calc(var(--lean) * 100%), var(--p3-line-soft));
+  clip-path: polygon(0 0, calc(100% - var(--p3-cut)) 0, 100% var(--p3-cut), 100% 100%, 0 100%);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.fc:focus-visible .fc-face {
+  box-shadow:
+    inset 3px 0 0 var(--lean-c),
+    inset 0 0 0 2px var(--p3-hi);
+}
+.fc-back {
+  transform: rotateY(180deg);
+  background: color-mix(in oklab, var(--p3-tide) 22%, var(--p3-panel-solid));
+}
+@media (min-width: 560px) {
+  .fc-face {
+    padding: var(--p3-s5) var(--p3-s5) var(--p3-s5) calc(var(--p3-s5) + 3px);
+  }
+}
+.fc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--p3-s2);
+  min-width: 0;
+}
+.fc-tag {
+  font-family: var(--p3-pixel);
+  font-size: var(--p3-t-px);
+  color: var(--p3-hi);
+  text-transform: uppercase;
+}
+.fc-num {
+  font-stretch: var(--p3-narrow);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.fc-text {
+  align-self: center;
+  min-width: 0;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.fc-text.short {
+  font-size: var(--p3-t-xl);
+  font-stretch: 112%;
+}
+.fc-text.mid {
+  font-size: var(--p3-t-lg);
+}
+.fc-text.long {
+  font-size: var(--p3-t-md);
+  font-weight: 400;
+  text-align: left;
+}
+.fc-q {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--p3-t-sm);
+  max-height: 4.2em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.fc-back {
+  grid-template-rows: auto auto 1fr;
+}
+.fc-foot {
+  text-align: center;
+  font-family: var(--p3-pixel);
+  font-size: var(--p3-t-px);
+  color: var(--muted);
+}
+
+/* the pile a drag points at, stamped across the card's top */
+.fc-stamp {
+  position: absolute;
+  z-index: 2;
+  top: var(--p3-s5);
+  left: 50%;
+  translate: -50% 0;
+  padding: var(--p3-s1) var(--p3-s4);
+  font-size: var(--p3-t-xl);
+  font-weight: 760;
+  font-style: italic;
+  font-stretch: var(--p3-wide);
+  text-transform: uppercase;
+  color: var(--c);
+  background: var(--p3-abyss);
+  box-shadow: inset 0 0 0 3px var(--c);
+  transform: skewX(var(--p3-skew));
+  opacity: 0;
+  pointer-events: none;
+}
+.fc-stamp.good { --c: var(--good); }
+.fc-stamp.bad { --c: var(--bad); }
+.fc-stamp.kinda { --c: var(--kinda); }
+.fc[data-up] .fc-stamp.kinda {
+  top: auto;
+  bottom: var(--p3-s5);
+}
+
+/* three piles, laid out the way the swipes go: Bad ← Kinda → Good */
+.piles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--p3-s2);
 }
-.grade {
+button.pile {
   display: grid;
-  gap: 0;
-  padding: var(--p3-s2) var(--p3-s1);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'mark name count'
+    'mark when when';
+  align-items: center;
+  justify-content: stretch;
+  column-gap: var(--p3-s2);
+  row-gap: 0;
+  min-height: 60px;
+  padding: var(--p3-s2) var(--p3-s3);
+  text-align: left;
 }
-.grade small {
+.pile-mark {
+  grid-area: mark;
+  align-self: stretch;
+  width: 6px;
+  background: var(--c);
+  transform: skewX(var(--p3-skew));
+}
+.pile.good, .pile-total.good { --c: var(--good); }
+.pile.bad, .pile-total.bad { --c: var(--bad); }
+.pile.kinda, .pile-total.kinda { --c: var(--kinda); }
+.pile-name {
+  grid-area: name;
+  min-width: 0;
+}
+.pile-count {
+  grid-area: count;
+  display: inline-block;
+  font-size: var(--p3-t-lg);
+  font-weight: 300;
+  font-style: normal;
+  font-stretch: var(--p3-narrow);
+  font-variant-numeric: tabular-nums;
+}
+button.pile small {
+  grid-area: when;
+  display: flex;
+  gap: var(--p3-s1);
+  align-items: baseline;
+  min-width: 0;
   font-weight: 400;
   font-style: normal;
   font-stretch: var(--p3-normal);
   font-size: var(--p3-t-xs);
   opacity: 0.8;
 }
-.grade.again {
-  --fg: var(--danger);
+button.pile kbd {
+  font-family: var(--p3-pixel);
+  font-size: var(--p3-t-px);
 }
-.grade.again::before {
-  background: var(--danger);
+/* a drag past the line lights its pile with the one highlight */
+button.pile.armed::before {
+  transform: scaleX(1);
 }
-.grade.again:hover,
-.grade.again:focus-visible {
-  color: var(--p3-white);
+button.pile.armed {
+  color: var(--p3-on-hi);
 }
-.grade.good {
-  --bg: var(--p3-tide);
-  box-shadow: none;
+
+.study-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--p3-s3) var(--p3-s4);
+  min-width: 0;
 }
+.study-foot p {
+  margin: 0;
+  flex: 1 1 12em;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--p3-t-sm);
+}
+/* touch gets swipe hints, mouse and keyboard get key hints */
+.hint-keys {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hint-touch {
+    display: none;
+  }
+  .hint-keys {
+    display: revert;
+  }
+  div.hint-keys {
+    display: block;
+  }
+}
+
 .study-done {
   display: grid;
-  gap: var(--p3-s3);
-  justify-items: start;
+  gap: var(--p3-s4);
+}
+.pile-sum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--p3-s2);
+}
+.pile-total {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'mark name'
+    'mark big'
+    'mark when';
+  column-gap: var(--p3-s2);
+  min-width: 0;
+  padding: var(--p3-s3) var(--p3-s2) var(--p3-s3) 0;
+}
+.pile-total .pile-name {
+  font-weight: 700;
+  font-style: italic;
+  font-stretch: 112%;
+}
+.pile-big {
+  grid-area: big;
+  font-size: var(--p3-t-3xl);
+  font-weight: 300;
+  font-stretch: var(--p3-narrow);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.pile-total small {
+  grid-area: when;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--p3-t-xs);
 }
 
 /* ---------- focus ---------- */

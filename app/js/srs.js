@@ -32,14 +32,21 @@ export function review(card, grade, now) {
   return { interval, ease, reps: reps + 1, lapses, due: now + interval * DAY };
 }
 
-/** What each answer would schedule, for the buttons ("10 min", "3 d"). */
+/**
+ * Review sorts cards into three piles (like Quizlet's, plus a middle one).
+ * Each pile is one of the grades above, so schedules stay compatible.
+ */
+export const PILES = ['bad', 'kinda', 'good'];
+export const PILE_GRADE = { bad: 'again', kinda: 'hard', good: 'good' };
+
+/** The card's scheduling after sorting it into `pile`. */
+export const sortInto = (card, pile, now) => review(card, PILE_GRADE[pile], now);
+
+const span = (ms) => (ms < DAY ? `${Math.round(ms / MIN)} min` : `${Math.round(ms / DAY)} d`);
+
+/** When the card comes back from each pile ("10 min", "3 d"), for the buttons. */
 export function preview(card, now) {
-  return Object.fromEntries(
-    GRADES.map((g) => {
-      const ms = review(card, g, now).due - now;
-      return [g, ms < DAY ? `${Math.round(ms / MIN)} min` : `${Math.round(ms / DAY)} d`];
-    }),
-  );
+  return Object.fromEntries(PILES.map((p) => [p, span(sortInto(card, p, now).due - now)]));
 }
 
 export const isDue = (card, now) => (card.due ?? 0) <= now;

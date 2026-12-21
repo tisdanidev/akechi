@@ -2,10 +2,10 @@
 // spaced repetition (srs.js).
 
 import { h, header, empty, field, formData, dialog, subjectSelect, subjectTag, confirmBox, choice } from '../ui.js';
-import { newCard, review, preview, dueCards, GRADES } from '../srs.js';
+import { newCard, dueCards } from '../srs.js';
+import { study, startSession } from './study.js';
 
-let revealed = null; // id of the card whose back is showing
-let reviewedThisRun = 0;
+export { busy } from './study.js';
 
 export function render(ctx) {
   const deckId = ctx.params.get('deck');
@@ -82,7 +82,7 @@ function decks(ctx) {
         // Show the other way of sorting on each deck, so both are visible at once.
         h('div.meta', by === 'folder' ? subjectTag(store, d.subjectId) : folder ? h('span.folder-name', folder.name) : null, `${own.length} cards`),
       ),
-      h('div.row', h('span.pill', { class: due ? 'accent' : '' }, `${due} due`), h('button.primary', { disabled: !due, onclick: () => startStudy(ctx, d) }, 'Review')),
+      h('div.row', h('span.pill', { class: due ? 'accent' : '' }, `${due} due`), studyButton(ctx, d, due, own.length)),
     );
   };
 
@@ -170,10 +170,15 @@ function folderSelect(store, value = '') {
   return h('select', { name: 'folderId' }, h('option', { value: '' }, 'No folder'), folders.map((f) => h('option', { value: f.id, selected: f.id === value }, f.name)));
 }
 
-function startStudy(ctx, d) {
-  revealed = null;
-  reviewedThisRun = 0;
-  ctx.go(`#/cards?deck=${d.id}&study=1`);
+function startStudy(ctx, d, practice = false) {
+  startSession(ctx.store, d, ctx.now(), practice);
+  ctx.go(`#/cards?deck=${d.id}&study=1${practice ? '&all=1' : ''}`);
+}
+
+/** Review the due cards; a finished deck can still be practised from the top. */
+function studyButton(ctx, d, due, count) {
+  if (due) return h('button.primary', { onclick: () => startStudy(ctx, d) }, 'Review');
+  return h('button', { disabled: !count, title: count ? 'Go through every card again. Schedules stay as they are.' : null, onclick: () => startStudy(ctx, d, true) }, 'Practise');
 }
 
 function deckPage(ctx, deck) {
@@ -203,7 +208,7 @@ function deckPage(ctx, deck) {
       `${cards.length} cards · ${due} due`,
       h('button', { onclick: () => ctx.go('#/cards') }, 'All decks'),
       h('button', { onclick: () => editDeck(ctx, deck) }, 'Edit deck'),
-      h('button.primary', { disabled: !due, onclick: () => startStudy(ctx, deck) }, 'Review'),
+      studyButton(ctx, deck, due, cards.length),
     ),
     h('div.card', h('h2', 'Add a card'), add),
     h(
@@ -222,52 +227,6 @@ function deckPage(ctx, deck) {
           )
         : empty('No cards yet.'),
     ),
-  );
-}
-
-function study(ctx, deck) {
-  const { store } = ctx;
-  const now = ctx.now();
-  const due = dueCards(store.all('cards').filter((c) => c.deckId === deck.id), now);
-  const back = h('button', { onclick: () => ctx.go(`#/cards?deck=${deck.id}`) }, 'Stop');
-  if (!due.length) {
-    return h(
-      'section.page',
-      header(deck.name, null, back),
-      h('div.card.study-done', h('h2', 'All done'), h('p', reviewedThisRun ? `You reviewed ${reviewedThisRun} cards.` : 'No cards are due.'), h('p.muted', 'Cards you got wrong come back in about 10 minutes.'), h('button.primary', { onclick: () => ctx.go('#/cards') }, 'Back to decks')),
-    );
-  }
-  const card = due[0];
-  const show = revealed === card.id;
-  const times = preview(card, now);
-  const answer = (g) => {
-    store.put('cards', { id: card.id, ...review(card, g, ctx.now()) });
-    revealed = null;
-    reviewedThisRun++;
-  };
-  return h(
-    'section.page.study',
-    header(deck.name, `${due.length} left`, back),
-    h(
-      'div.card.flashcard',
-      h('div.face.pre', card.front),
-      show ? [h('hr'), h('div.face.pre', card.back)] : null,
-    ),
-    show
-      ? h(
-          'div.grades',
-          GRADES.map((g) => h(`button.grade.${g}`, { onclick: () => answer(g) }, h('span', g[0].toUpperCase() + g.slice(1)), h('small', times[g]))),
-        )
-      : h(
-          'button.primary.wide',
-          {
-            onclick: () => {
-              revealed = card.id;
-              ctx.refresh();
-            },
-          },
-          'Show answer',
-        ),
   );
 }
 

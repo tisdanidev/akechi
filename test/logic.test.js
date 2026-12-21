@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayKey, addDays, daysBetween, monthGrid, shiftMonth, relDays, clock, minutes, periodRange, shiftPeriod } from '../app/js/dates.js';
-import { newCard, review, dueCards, preview } from '../app/js/srs.js';
+import { newCard, review, dueCards, preview, sortInto, PILES } from '../app/js/srs.js';
 import * as F from '../app/js/focus.js';
 import { createStore } from '../app/js/store.js';
 import { createSync } from '../app/js/sync.js';
@@ -54,12 +54,23 @@ test('spaced repetition', () => {
   assert.ok(lapsed.ease < c.ease);
   assert.ok(review(c, 'easy', t).interval > review(c, 'good', t).interval);
   assert.ok(review(c, 'hard', t).interval < review(c, 'good', t).interval);
-  assert.equal(preview(newCard(t), t).again, '10 min');
-  assert.equal(preview(newCard(t), t).easy, '4 d');
   // ease never drops below 1.3
   let low = newCard(t);
   for (let i = 0; i < 20; i++) low = review({ ...low, reps: 1 }, 'again', t);
   assert.equal(low.ease, 1.3);
+});
+
+test('three review piles', () => {
+  const t = 1_000_000;
+  const seen = review(review(newCard(t), 'good', t), 'good', t); // interval 3
+  assert.deepEqual(PILES, ['bad', 'kinda', 'good']);
+  assert.deepEqual(sortInto(seen, 'bad', t), review(seen, 'again', t));
+  assert.deepEqual(sortInto(seen, 'kinda', t), review(seen, 'hard', t));
+  assert.deepEqual(sortInto(seen, 'good', t), review(seen, 'good', t));
+  // bad comes back soon, kinda sooner than good
+  assert.ok(sortInto(seen, 'kinda', t).due < sortInto(seen, 'good', t).due);
+  assert.deepEqual(preview(newCard(t), t), { bad: '10 min', kinda: '1 d', good: '1 d' });
+  assert.deepEqual(preview(seen, t), { bad: '10 min', kinda: '4 d', good: '8 d' });
 });
 
 test('focus sessions', () => {
