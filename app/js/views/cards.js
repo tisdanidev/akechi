@@ -1,7 +1,7 @@
 // Flashcards: decks (optionally tied to a subject), cards, and review with
 // spaced repetition (srs.js).
 
-import { h, header, empty, field, formData, dialog, subjectSelect, subjectTag, confirmBox } from '../ui.js';
+import { h, header, empty, field, formData, dialog, subjectSelect, subjectTag, confirmBox, choice } from '../ui.js';
 import { newCard, review, preview, dueCards, GRADES } from '../srs.js';
 
 let revealed = null; // id of the card whose back is showing
@@ -15,30 +15,159 @@ export function render(ctx) {
   return decks(ctx);
 }
 
+// How the deck list is grouped: by folder or by subject. Remembered per device.
+const SORTS = [
+  { id: 'folder', label: 'Folders' },
+  { id: 'subject', label: 'Subjects' },
+];
+const SORT_KEY = 'akechi.cards.by';
+
+function savedSort() {
+  try {
+    return localStorage.getItem(SORT_KEY) === 'subject' ? 'subject' : 'folder';
+  } catch {
+    return 'folder';
+  }
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name);
+
+/** Decks split into groups: [{ key, name, folder?, subjectId?, decks }]. Ungrouped decks come last. */
+export function groupDecks(store, by) {
+  const list = store.all('decks').sort(byName);
+  if (by === 'subject') {
+    const subs = store.all('subjects').sort(byName);
+    const known = new Set(subs.map((s) => s.id));
+    const groups = subs.map((s) => ({ key: s.id, name: s.name, subjectId: s.id, color: s.color, decks: list.filter((d) => d.subjectId === s.id) })).filter((g) => g.decks.length);
+    const rest = list.filter((d) => !known.has(d.subjectId));
+    if (rest.length) groups.push({ key: 'none', name: 'No subject', decks: rest });
+    return groups;
+  }
+  const folders = store.all('folders').sort(byName);
+  const known = new Set(folders.map((f) => f.id));
+  // Empty folders stay visible so a new folder shows up straight away.
+  const groups = folders.map((f) => ({ key: f.id, name: f.name, folder: f, decks: list.filter((d) => d.folderId === f.id) }));
+  const rest = list.filter((d) => !known.has(d.folderId));
+  if (rest.length) groups.push({ key: 'none', name: folders.length ? 'No folder' : 'All decks', decks: rest });
+  return groups;
+}
+
 function decks(ctx) {
   const { store } = ctx;
   const now = ctx.now();
   const cards = store.all('cards');
-  const list = store.all('decks').sort((a, b) => a.name.localeCompare(b.name));
+  const by = ctx.params.get('by') === 'subject' || ctx.params.get('by') === 'folder' ? ctx.params.get('by') : savedSort();
   const totalDue = dueCards(cards, now).length;
+  const hasDecks = store.all('decks').length > 0;
+  const groups = groupDecks(store, by);
+  const pick = (id) => {
+    try {
+      localStorage.setItem(SORT_KEY, id);
+    } catch {
+      // per-device convenience only
+    }
+    ctx.go(`#/cards?by=${id}`);
+  };
+
+  const deckCard = (d) => {
+    const own = cards.filter((c) => c.deckId === d.id);
+    const due = dueCards(own, now).length;
+    const folder = d.folderId && store.get('folders', d.folderId);
+    return h(
+      'div.card.deck',
+      h(
+        'button.deck-open',
+        { onclick: () => ctx.go(`#/cards?deck=${d.id}`) },
+        h('div.title', d.name),
+        // Show the other way of sorting on each deck, so both are visible at once.
+        h('div.meta', by === 'folder' ? subjectTag(store, d.subjectId) : folder ? h('span.folder-name', folder.name) : null, `${own.length} cards`),
+      ),
+      h('div.row', h('span.pill', { class: due ? 'accent' : '' }, `${due} due`), h('button.primary', { disabled: !due, onclick: () => startStudy(ctx, d) }, 'Review')),
+    );
+  };
+
+  const group = (g) => {
+    const due = dueCards(
+      cards.filter((c) => g.decks.some((d) => d.id === c.deckId)),
+      now,
+    ).length;
+    const preset = by === 'folder' ? { folderId: g.folder?.id } : { subjectId: g.subjectId };
+    return h(
+      'section.deck-group',
+      { 'aria-label': g.name },
+      h(
+        'div.group-head',
+        h('h2', g.color ? { style: { '--c': g.color } } : null, g.color ? h('span.group-swatch', { 'aria-hidden': 'true' }) : null, g.name),
+        h('span.meta', `${g.decks.length} ${g.decks.length === 1 ? 'deck' : 'decks'}${due ? ` · ${due} due` : ''}`),
+        h(
+          'div.actions',
+          g.folder && h('button', { onclick: () => editFolder(ctx, g.folder) }, 'Edit folder'),
+          g.key !== 'none' && h('button', { onclick: () => editDeck(ctx, null, preset) }, 'Add deck'),
+        ),
+      ),
+      g.decks.length ? h('div.deck-grid', g.decks.map(deckCard)) : h('div.card.card-quiet', empty('No decks in this folder yet. Add one, or move a deck here with Edit deck.')),
+    );
+  };
+
   return h(
     'section.page',
-    header('Flashcards', totalDue ? `${totalDue} due for review` : 'Nothing due right now', h('button.primary', { onclick: () => editDeck(ctx) }, 'New deck')),
-    list.length
-      ? h(
-          'div.deck-grid',
-          list.map((d) => {
-            const own = cards.filter((c) => c.deckId === d.id);
-            const due = dueCards(own, now).length;
-            return h(
-              'div.card.deck',
-              h('button.deck-open', { onclick: () => ctx.go(`#/cards?deck=${d.id}`) }, h('div.title', d.name), h('div.meta', subjectTag(store, d.subjectId), `${own.length} cards`)),
-              h('div.row', h('span.pill', { class: due ? 'accent' : '' }, `${due} due`), h('button.primary', { disabled: !due, onclick: () => startStudy(ctx, d) }, 'Review')),
-            );
-          }),
-        )
-      : h('div.card', empty('Make a deck for each subject or topic, then add cards to it.')),
+    header(
+      'Flashcards',
+      totalDue ? `${totalDue} due for review` : 'Nothing due right now',
+      h('button', { onclick: () => editFolder(ctx) }, 'New folder'),
+      h('button.primary', { onclick: () => editDeck(ctx) }, 'New deck'),
+    ),
+    hasDecks || store.all('folders').length ? h('div.card', choice('Sort decks by', SORTS, by, pick)) : null,
+    groups.length
+      ? groups.map(group)
+      : h('div.card', empty(by === 'subject' && hasDecks ? 'No decks yet.' : 'Make a deck for each subject or topic, then add cards to it. Folders keep related decks together.')),
   );
+}
+
+function editFolder(ctx, folder) {
+  const { store } = ctx;
+  return dialog(folder ? 'Edit folder' : 'New folder', (close) =>
+    h(
+      'form.stack',
+      {
+        onsubmit: (e) => {
+          e.preventDefault();
+          const f = formData(e.target);
+          if (!f.name.trim()) return;
+          store.put('folders', { id: folder?.id, name: f.name.trim() });
+          close(true);
+          if (!folder) ctx.go('#/cards?by=folder');
+        },
+      },
+      field('Name', h('input', { name: 'name', required: true, value: folder?.name || '', maxlength: 80 })),
+      h(
+        'div.row.end',
+        folder &&
+          h(
+            'button.danger.left',
+            {
+              type: 'button',
+              onclick: async () => {
+                if (!(await confirmBox('Delete folder?', `${folder.name} is removed; its decks and cards are kept without a folder.`, 'Delete', true))) return;
+                store.batch(() => {
+                  for (const d of store.all('decks')) if (d.folderId === folder.id) store.put('decks', { id: d.id, folderId: null });
+                  store.remove('folders', folder.id);
+                });
+                close(true);
+              },
+            },
+            'Delete',
+          ),
+        h('button', { type: 'button', onclick: () => close(false) }, 'Cancel'),
+        h('button.primary', { type: 'submit' }, 'Save'),
+      ),
+    ),
+  );
+}
+
+function folderSelect(store, value = '') {
+  const folders = store.all('folders').sort(byName);
+  return h('select', { name: 'folderId' }, h('option', { value: '' }, 'No folder'), folders.map((f) => h('option', { value: f.id, selected: f.id === value }, f.name)));
 }
 
 function startStudy(ctx, d) {
@@ -142,8 +271,10 @@ function study(ctx, deck) {
   );
 }
 
-function editDeck(ctx, deck) {
+function editDeck(ctx, deck, preset = {}) {
   const { store } = ctx;
+  const folderId = deck ? deck.folderId : preset.folderId;
+  const subjectId = deck ? deck.subjectId : preset.subjectId;
   return dialog(deck ? 'Edit deck' : 'New deck', (close) =>
     h(
       'form.stack',
@@ -152,13 +283,13 @@ function editDeck(ctx, deck) {
           e.preventDefault();
           const f = formData(e.target);
           if (!f.name.trim()) return;
-          const d = store.put('decks', { id: deck?.id, name: f.name.trim(), subjectId: f.subjectId || null });
+          const d = store.put('decks', { id: deck?.id, name: f.name.trim(), subjectId: f.subjectId || null, folderId: f.folderId || null });
           close(true);
           if (!deck) ctx.go(`#/cards?deck=${d.id}`);
         },
       },
       field('Name', h('input', { name: 'name', required: true, value: deck?.name || '', maxlength: 80 })),
-      field('Subject', subjectSelect(store, 'subjectId', deck?.subjectId || '')),
+      h('div.grid2', field('Folder', folderSelect(store, folderId || '')), field('Subject', subjectSelect(store, 'subjectId', subjectId || ''))),
       h(
         'div.row.end',
         deck &&

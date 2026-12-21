@@ -46,7 +46,8 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - Rules are the same as Togami: tabs get a 5 s grace, then Ctrl+W / ⌘W; apps get WM_CLOSE; then a 30 s cooldown.
   - The browser build only simulates blocking (buttons on the running focus screen).
 - **Flashcards:**
-  - Decks (optionally tied to a subject) and cards.
+  - Decks (optionally in a folder and tied to a subject) and cards.
+  - Folders are their own record kind (`folders`, just a name). The deck list has shoulder tabs to group decks by **Folders** or **Subjects** (`#/cards?by=folder|subject`, last choice saved per device under `akechi.cards.by`). Ungrouped decks go under "No folder" / "No subject" at the end. Empty folders still show. Each group has "Add deck" (pre-fills that folder or subject); folders also have "Edit folder". Deleting a folder keeps its decks and leaves them without a folder. Grouping logic: `groupDecks` in `views/cards.js`.
   - Review uses an SM-2 variant in `srs.js` with again/hard/good/easy grades.
 - **Subjects:** a name and colour, used by exams, plans and decks.
 - **Auto-update** (`js/update.js`, `system.rs`):
@@ -67,7 +68,7 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
 
 - **`app/`** holds vanilla ES modules: no framework, no build step. Tauri embeds the folder as it is (`frontendDist: ../app`).
   - **`js/store.js`:** records, tombstones and dirty tracking, saved in localStorage under `akechi.state.v1`.
-    - Kinds: subjects, exams, plans, sessions, decks, cards, settings.
+    - Kinds: subjects, exams, plans, sessions, folders, decks, cards, settings. A new kind needs no schema change (`kind` is free text); older app versions just skip rows of kinds they don't know.
     - `put` merges, and `updatedAt` always increases.
     - `applyRemote`: the newer record wins.
     - `claim(userId)`: wipes data that belongs to another account.

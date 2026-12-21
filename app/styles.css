@@ -1201,6 +1201,48 @@ button.stat:focus-visible .l {
   display: grid;
   gap: var(--p3-s3);
 }
+.deck-group {
+  display: grid;
+  gap: var(--p3-s3);
+  min-width: 0;
+}
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--p3-s1) var(--p3-s3);
+  min-width: 0;
+  padding-bottom: var(--p3-s2);
+  border-bottom: 1px solid var(--p3-line-soft);
+}
+.group-head h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--p3-s2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.group-head .meta {
+  color: var(--muted);
+  font-size: var(--p3-t-sm);
+}
+.group-head .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--p3-s2);
+  margin-left: auto;
+}
+.group-swatch {
+  flex: none;
+  width: 10px;
+  height: 1em;
+  background: var(--c);
+}
+.folder-name {
+  margin-right: var(--p3-s2);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
 .deck .row {
   justify-content: space-between;
 }
