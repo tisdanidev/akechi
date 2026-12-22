@@ -6,6 +6,7 @@ import * as F from '../app/js/focus.js';
 import { createStore } from '../app/js/store.js';
 import { createSync } from '../app/js/sync.js';
 import { credentials, pbkdf2, accountCode, suggest } from '../app/js/passphrase.js';
+import { buildPlan, seriesExams, excludedExams, seriesOn } from '../app/js/planner.js';
 
 const DAY = 86_400_000;
 
@@ -248,4 +249,53 @@ test('passphrase: same account everywhere, with or without WebCrypto', async () 
   assert.notEqual((await credentials('tiger lotus rivers')).id, a.id);
   assert.equal(accountCode(a.email), (a.id.slice(0, 4) + '-' + a.id.slice(4, 8)).toUpperCase());
   assert.equal(suggest(() => 0).split(' ').length, 5);
+});
+
+test('study planner: exam eves, rotation and priority', () => {
+  const exams = [
+    { id: 'b1', subjectId: 'bio', title: 'Biology 1', date: '2027-01-11' },
+    { id: 'c1', subjectId: 'chem', title: 'Chemistry 1', date: '2027-01-13' },
+    { id: 'b2', subjectId: 'bio', title: 'Biology 2', date: '2027-01-15' },
+    { id: 'p1', subjectId: 'phys', title: 'Physics 1', date: '2027-01-18' },
+    { id: 'h1', subjectId: null, title: 'History', date: '2027-01-14' },
+    { id: 'out', subjectId: 'art', title: 'Art', date: '2027-02-20' }, // outside the series
+    { id: 'skip', subjectId: 'fr', title: 'French', date: '2027-01-12' }, // taken out
+  ];
+  const series = { from: '2027-01-11', to: '2027-01-20', start: '2027-01-01', perDay: 2, excluded: ['skip'], priority: {} };
+  assert.deepEqual(seriesExams(series, exams).map((e) => e.id), ['b1', 'c1', 'h1', 'b2', 'p1']);
+  assert.deepEqual(excludedExams(series, exams).map((e) => e.id), ['skip']);
+
+  const plan = buildPlan(series, exams);
+  assert.equal(plan.subjects.length, 4); // bio, chem, history (no subject), physics
+  assert.equal(plan.days[0].date, '2027-01-01');
+  assert.equal(plan.days.at(-1).date, '2027-01-17'); // the day before the last exam
+  const on = (d) => plan.days.find((x) => x.date === d).items.map((i) => i.key);
+  // the day before every exam studies that exam's subject, listed first
+  for (const e of seriesExams(series, exams)) {
+    const eve = plan.days.find((x) => x.date === addDays(e.date, -1));
+    assert.equal(eve.items[0].eve, true, e.id);
+    assert.ok(eve.items.some((i) => i.eve && i.exam.id === e.id), `eve of ${e.id}`);
+  }
+  // at most perDay slots, no repeats, nothing after a subject's last exam
+  assert.ok(plan.days.every((d) => d.items.length <= 2 && new Set(d.items.map((i) => i.key)).size === d.items.length));
+  assert.ok(!on('2027-01-16').includes('s:chem') && !on('2027-01-16').includes('x:h1'));
+  assert.deepEqual(on('2027-01-17'), ['s:phys']); // only physics is left
+  // every subject comes round during the run-up
+  const early = plan.days.filter((d) => d.date < '2027-01-09').flatMap((d) => d.items.map((i) => i.key));
+  for (const k of ['s:bio', 's:chem', 'x:h1', 's:phys']) assert.ok(early.includes(k), k);
+  // stable: the same inputs give the same plan
+  assert.deepEqual(buildPlan(series, exams), plan);
+
+  // extra priority gets more days than normal, less gets fewer
+  const pri = buildPlan({ ...series, priority: { p1: 'extra', c1: 'less' } }, exams);
+  assert.ok(pri.counts['s:phys'] > plan.counts['s:phys']);
+  assert.ok(pri.counts['s:chem'] < plan.counts['s:chem']);
+
+  // two exams the next day both get studied, even with one slot a day
+  const two = buildPlan({ ...series, perDay: 1, start: '2027-01-12' }, [...exams, { id: 'm1', subjectId: 'math', title: 'Maths', date: '2027-01-13' }]);
+  assert.deepEqual(two.days.find((d) => d.date === '2027-01-12').items.map((i) => i.key).sort(), ['s:chem', 's:math']);
+
+  assert.deepEqual(buildPlan({ ...series, from: '2030-01-01', to: '2030-01-02' }, exams).days, []);
+  assert.equal(seriesOn([series], exams, '2027-01-05').length, 1);
+  assert.equal(seriesOn([series], exams, '2027-01-18').length, 0);
 });

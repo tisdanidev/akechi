@@ -7,6 +7,7 @@ import { dayKey, addDays, daysBetween, shortDate, minutes, weekday, relDays, fro
 import { minutesByDay, planProgress } from '../focus.js';
 import { dueCards } from '../srs.js';
 import { planRow } from './calendar.js';
+import { dayCard } from './planner.js';
 import { dayHud, periodOf, gauge } from '../../p3kit/p3.js';
 
 const DAYS = 7; // today + the next six days (Tuesday -> next Monday)
@@ -81,6 +82,7 @@ export function render(ctx) {
         ? h('ul.list', plans.sort((a, b) => (a.done === b.done ? 0 : a.done ? 1 : -1)).map((p) => planRow(ctx, p, planProgress(p, sessions))))
         : empty(`Nothing planned for ${label}. Add study blocks from the calendar.`),
     ),
+    dayCard(ctx, day, isToday),
     h(
       'div.card',
       h('div.card-head', h('h2', 'Upcoming exams'), h('button', { onclick: () => ctx.go('#/exams') }, 'All exams')),

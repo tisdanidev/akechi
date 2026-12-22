@@ -7,6 +7,7 @@
 Akechi is a study and life tracker for students, "almost like in Persona". Its default look is the plain black, rounded **Simple** design; the Persona 3 look is still available in Settings. It covers:
 
 - **Exams:** a tracker with countdowns.
+- **Planner:** picks which subjects to study on each day before an exam series.
 - **Study calendar:** plan topics and minutes for each day.
 - **Flashcards:** with spaced repetition.
 - **Focus sessions:** they block distracting apps and sites until the timer ends.
@@ -27,6 +28,16 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - Each exam has a date, time, place and subject.
   - Upcoming and past lists with countdowns. Exams due within 7 days are highlighted (`.count.soon`).
   - Exams also show on the calendar.
+  - `edit(ctx, exam, defaults)` is exported; the planner uses it to add an exam with a pre-filled date.
+- **Planner** (`views/planner.js`, `#/planner?series=id&days=all`; logic in `js/planner.js`, tested):
+  - An **exam series** (`series` records) has a name, a date range (`from`/`to`), the day studying starts (`start`), subjects a day (`perDay`, 1–4, default 2) and minutes each (default 60).
+  - Its exams are **every exam dated from..to** minus `excluded` (the × on an exam takes it out; "Put back" undoes). So exams added later, on the Exams page or with the planner's Add exam, join by themselves.
+  - Subjects come from those exams. An exam without a subject is planned under its own title (key `x:<examId>`; subjects are `s:<subjectId>`).
+  - Each exam has a priority, Less / Normal / Extra (`priority: { examId: 'less'|'extra' }`, normal isn't stored). A subject's weight uses the priority of its *next* exam.
+  - `buildPlan`, day by day from `start` to the day before the last exam: a subject with an exam **tomorrow is always studied** (listed first, "exam tomorrow"; if several exams fall on the same day, every one gets studied even beyond `perDay`). The other slots use **smooth weighted round-robin**: each slot, every subject with an exam still to come gains its weight in credit, and the one with the most credit is picked and pays back the total. Weight = priority (0.5 / 1 / 2) × a nearness boost `1 + 7/(daysAway + 6)` (×2 the day before, ×1.5 a week out). Forced picks pay back too. Ties go to the earlier exam.
+  - The plan is computed, never stored: it only depends on the series and its exams, so past days stay the same unless those change.
+  - The page shows a series switcher (when there's more than one; current/upcoming first), the settings line, stats, the exams with priority tabs, days per subject (Summary's bar rows), and the schedule: by default 3 days back to 4 weeks ahead, plus a "Show all N days" button. A ✓ marks a planned subject that had a focus session that day.
+  - **Today** shows the selected day's part as a "Study today" card (`dayCard`). "Add to plan" makes a normal study block (topic `Revision for <exam>`, the series' minutes) so Focus, done and the calendar work as usual. Items already planned for that subject that day show "Planned".
 - **Calendar:**
   - A month grid (Monday first) showing exams, planned study and done marks.
   - A day panel for adding study blocks (subject, topic, minutes).
@@ -71,7 +82,8 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
     - A black panel with rounded ends sweeps across, with an accent band leading and a dimmer band trailing. It takes 230 ms to cover; the page swaps; then 340 ms to clear.
     - It sweeps right-to-left when the new page is further down `ROUTES`, left-to-right going back.
     - It only covers the content area (`wipeRect()` in `main.js`): right of the sidebar on desktop, between the top bar and the tab bar on phones. The tab bar, title and menu update immediately.
-    - A new wipe finishes the one in flight. Reduced motion swaps instantly. `reduceMotion()` reads a value cached in `p3.js`, so in tests change it with `setMotionPref`, not by writing localStorage. Phones get a bottom **tab bar** (Today, Calendar, Cards, Focus, More; `tab: true` in `ROUTES`), and More opens a sheet with every page (3-column grid, arrow keys move). The desktop sidebar adds page icons (`ICONS` in `main.js`, hidden in Persona).
+    - A new wipe finishes the one in flight. Reduced motion swaps instantly. `reduceMotion()` reads a value cached in `p3.js`, so in tests change it with `setMotionPref`, not by writing localStorage.
+    - Phones keep the **revolver wheel** in Simple too (the owner asked for it), restyled in `simple.css`: grey cylinder and chambers, the accent on the chamber at the pin, an accent hub button with a ledge. (Simple used to have a bottom tab bar and a More sheet; they were removed.) The desktop sidebar adds page icons (`ICONS` in `main.js`, hidden in Persona).
   - `js/boot.js` runs in `<head>` and sets `data-design` and `data-p3-theme` before the first paint, so Simple doesn't flash blue on start.
   - `ui.js` exports `DESIGNS`, `getDesign` and `applyDesign`. `applyDesign` re-runs `applyTheme`, so the status-bar colour follows the page background.
 - **Account and sync:**
@@ -87,7 +99,7 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
 
 - **`app/`** holds vanilla ES modules: no framework, no build step. Tauri embeds the folder as it is (`frontendDist: ../app`).
   - **`js/store.js`:** records, tombstones and dirty tracking, saved in localStorage under `akechi.state.v1`.
-    - Kinds: subjects, exams, plans, sessions, folders, decks, cards, settings. A new kind needs no schema change (`kind` is free text); older app versions just skip rows of kinds they don't know.
+    - Kinds: subjects, exams, plans, sessions, folders, decks, cards, settings, series. A new kind needs no schema change (`kind` is free text); older app versions just skip rows of kinds they don't know.
     - `put` merges, and `updatedAt` always increases.
     - `applyRemote`: the newer record wins.
     - `claim(userId)`: wipes data that belongs to another account.
@@ -97,12 +109,13 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
     - Works in pages of 500, and refreshes the token 60 s before it expires.
   - **`js/config.js`:** the Supabase URL and publishable key (`sb_publishable_…`, public by design). The Settings page can set another server per device for testing.
   - **`js/passphrase.js`:** passphrase → credentials, with a pure-JS PBKDF2 fallback (same bytes) because `crypto.subtle` doesn't exist on the plain-http LAN dev build. Also `accountCode` and `suggest`.
-  - **Pure logic:** `js/dates.js`, `js/srs.js` and `js/focus.js`, tested in `test/logic.test.js`.
+  - **Pure logic:** `js/dates.js`, `js/srs.js`, `js/focus.js` and `js/planner.js`, tested in `test/logic.test.js`.
   - **`js/platform.js`:** the boundary to native code (blocker, notify, Accessibility on macOS and Android, updater, Android system bars, tray/heartbeat), with browser stand-ins.
   - **`js/update.js`:** the update check and the full-screen update prompt.
   - **`js/main.js`:** the app shell and the rest of the wiring.
-    - The shell has a fixed sidebar (command menu) at ≥900 px. Below that there's a topbar plus the **dock**: a round button in the bottom-right corner opens the menu as a revolver wheel tucked into that corner (`p3kit/revolver.js`, pin at 225°, tap a chamber to open its page). Chambers use `ROUTES[].short` labels.
-    - Hash routing covers `#/today`, `#/calendar?month=&day=`, `#/exams`, `#/cards?deck=&study=1`, `#/focus?plan=`, `#/summary?range=&at=`, `#/blocking`, `#/subjects` and `#/settings` (`#/account` is an alias).
+    - The shell has a fixed sidebar (command menu) at ≥900 px. Below that there's a topbar plus the **dock** (both designs): a round button in the bottom-right corner opens the menu as a revolver wheel tucked into that corner (`p3kit/revolver.js`, pin at 225°, tap a chamber to open its page). Chambers use `ROUTES[].short` labels. The wheel is 380 px so ten 92 px chambers don't overlap; `--dock-size` in `styles.css` must match `size` in `main.js`. An 11th page needs a bigger wheel or smaller chambers.
+    - Number keys: 1–9, then 0 for the tenth page (`keyOf` in `main.js`).
+    - Hash routing covers `#/today`, `#/calendar?month=&day=`, `#/exams`, `#/planner?series=`, `#/cards?deck=&study=1`, `#/focus?plan=`, `#/summary?range=&at=`, `#/blocking`, `#/subjects` and `#/settings` (`#/account` is an alias).
     - It also runs the focus clock, shows the blocked-attempt screen, and schedules sync: debounced 2.5 s, every 60 s, and on online/visibility events.
   - **`js/views/*.js`:** one file per page. Each re-renders the whole page from the store. `study.js` is the review screen, used by `cards.js`. A view can export `busy()` to hold back remote re-renders (see Review), and call `ctx.settle()` when it's done.
 - **`app/vendor/motion.js`:** Motion 14.14.0 (motion.dev, Framer Motion's vanilla build; MIT, licence next to it), bundled by `npm run vendor:motion` (`scripts/vendor-motion.mjs`, esbuild) down to `animate`, `motionValue` and `spring`. Committed, because Tauri embeds `app/` as it is and can't resolve npm imports. To upgrade, bump `motion` in `package.json` (exact version, at least two weeks old) and re-run the script.
@@ -172,7 +185,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
   - Radius 0, one cut corner per panel, skew `--p3-skew`. Black text only on `--p3-hi`.
   - The skewed highlight is the only selection state (menu cursor, selected week tile, selected calendar day).
   - Top-level page changes use `screenTransition` (swap in `onCovered`); in-page changes have no transition; `shatter` is only for theme changes.
-  - Keyboard: ↑/↓ moves in the menu, Enter/→ opens, Esc toggles between page and menu (on phones it opens and closes the wheel; ←/→ turn it), 1–9 jump to a page.
+  - Keyboard: ↑/↓ moves in the menu, Enter/→ opens, Esc toggles between page and menu (on phones it opens and closes the wheel; ←/→ turn it), 1–9 and 0 jump to a page.
 - **Phone and PC:** the UI must work from 320 px up, with touch and mouse.
 - **Nothing may scroll sideways:**
   - Grid tracks use `minmax(0, 1fr)`.
@@ -206,7 +219,11 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 
 11. **`cbab3ba`, `acb5d33`: Simple design (now the default), Settings, shuffle** (v0.1.4): Tab/Ctrl+Enter shortcuts on Add a card; Account renamed Settings; Settings › Appearance › Design switches between Simple (default) and Persona; Shuffle while reviewing; Simple's screen wipe between pages; an unslop polish pass on Simple (accent only on actions and the open page, weights 800/700/600, sentence case, keycaps, 4px grid, Nunito digits sized so they don't wrap at 320 px). Checked with the Playwright MCP: every page in both designs at 320–1440 px with no sideways scroll, plus the phone tab bar and More sheet, Settings, and the review screen. Released as **v0.1.4** (built on this PC, uploaded with `gh release create`): the installer's signature key ID matches the updater pubkey, the APK certificate matches v0.1.3's, and both `releases/latest/download/*.json` show 0.1.4. Not tried on a real phone or inside the installed apps yet. The build caches were kept this time, so the next Windows build is incremental.
 
+12. **Study planner and the revolver in Simple** (not released yet): the Planner page after Exams, the "Study today" card on Today, and Simple's phone tab bar replaced by the revolver wheel. Tested with the Playwright MCP: the planner test in `logic.test.js`; creating a series, adding an exam from it, priorities, "Add all" on Today; tapping a chamber; no sideways scroll on all 10 pages at 320–1440 px in both designs; no console errors. Not tried on a real phone yet.
+
 **Not done yet:**
+
+- **Planner ideas not built:** planner marks on the calendar grid; telling the user when a day has more exam-eve subjects than `perDay`.
 
 - **Sync in the native builds:** the Tauri desktop and Android builds haven't signed in yet. Both load from `http://tauri.localhost`, Supabase allows any origin, and the Android manifest has INTERNET. Installed 0.1.0 copies should get it through the auto-updater.
 - **Supabase advisor warnings:** `public.rls_auto_enable()` was in the project before Akechi's schema. It's a SECURITY DEFINER function that anon and authenticated can call. Leaked-password protection is off, which doesn't matter here because passwords are derived.

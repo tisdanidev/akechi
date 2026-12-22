@@ -130,7 +130,7 @@ p {
 /* (the kit's mobile dock) The hub sits --dock-hub from the bottom-right corner, so
    about a quarter of the wheel hangs off screen; the button sits on the hub. */
 .dock {
-  --dock-size: 340px;
+  --dock-size: 380px; /* matches revolver({ size }) in main.js */
   --dock-hub: 76px;
   --dock-btn: 60px;
 }
@@ -157,7 +157,7 @@ p {
 .dock-wheel .p3-revolver__readout {
   display: none; /* the button covers the hub */
 }
-/* eight chambers: smaller type so "Calendar" and "Subjects" fit a chamber */
+/* ten chambers: smaller type so "Calendar" and "Subjects" fit a chamber */
 .dock-wheel .p3-revolver__chamber {
   font-size: 0.8rem;
   font-stretch: 105%;
@@ -263,10 +263,8 @@ p {
   min-width: 0;
   overflow: hidden;
 }
-/* the page icons and the tab bar + page sheet belong to the Simple design (simple/simple.css) */
-.nav .ico,
-.tabbar,
-.dock-sheet {
+/* the page icons belong to the Simple design (simple/simple.css) */
+.nav .ico {
   display: none;
 }
 .nav .p3-cmd__btn > .nav-label {
@@ -1896,4 +1894,96 @@ details.card[open] summary {
   display: block;
   height: 100%;
   background: var(--c);
+}
+
+/* ---------- planner ---------- */
+
+.series-rules {
+  margin: var(--p3-s2) 0 0;
+}
+/* an exam's priority: compact shoulder tabs under its title */
+.prio {
+  margin-top: var(--p3-s2);
+}
+.prio .p3-tabs__tab {
+  min-height: 32px;
+  font-size: var(--p3-t-xs);
+}
+.plan-day {
+  align-items: flex-start;
+}
+.plan-day.past {
+  opacity: 0.55;
+}
+/* the date column: weekday over day and month */
+.plan-date {
+  flex: none;
+  display: grid;
+  width: 5.5rem;
+  line-height: 1.2;
+}
+.plan-date .d {
+  font-weight: 700;
+  font-style: italic;
+  font-stretch: var(--p3-wide);
+}
+.plan-date .n {
+  font-size: var(--p3-t-sm);
+  color: var(--muted);
+}
+.plan-day.today .plan-date .d {
+  color: var(--p3-hi);
+}
+.plan-day.today {
+  box-shadow: inset 4px 0 0 var(--p3-hi);
+  padding-left: var(--p3-s3);
+}
+.plan-exams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--p3-s1);
+  margin-bottom: var(--p3-s1);
+}
+.exam-chip {
+  max-width: 100%;
+  padding: 1px var(--p3-s2);
+  font-size: var(--p3-t-xs);
+  font-weight: 700;
+  color: var(--p3-white);
+  background: color-mix(in oklab, var(--exam) 35%, transparent);
+  box-shadow: inset 2px 0 0 var(--exam);
+  overflow-wrap: anywhere;
+}
+.plan-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--p3-s1) var(--p3-s3);
+}
+.plan-items li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--p3-s1);
+  min-width: 0;
+  max-width: 100%;
+}
+.plan-items .tag {
+  margin-right: 0;
+  overflow-wrap: anywhere;
+}
+.eve,
+.eve-text {
+  color: var(--exam);
+  font-size: var(--p3-t-xs);
+  font-weight: 700;
+}
+.eve-text {
+  font-size: inherit;
+}
+.got {
+  color: var(--ok);
+  font-weight: 700;
 }

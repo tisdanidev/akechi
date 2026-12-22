@@ -8,7 +8,7 @@
 //
 // `local` holds device-only state that never syncs (the running focus session).
 
-export const KINDS = ['subjects', 'exams', 'plans', 'sessions', 'folders', 'decks', 'cards', 'settings'];
+export const KINDS = ['subjects', 'exams', 'plans', 'sessions', 'folders', 'decks', 'cards', 'settings', 'series'];
 
 export const DEFAULT_SETTINGS = {
   id: 'main',

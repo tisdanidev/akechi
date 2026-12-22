@@ -16,8 +16,7 @@
    - Base rules for plain buttons and fields use :where() so they stay at zero
      specificity, like styles.css does, and classed elements keep control.
    - No abyss, no cover transition and no shatter (main.js and ui.js skip them);
-     pages fade in. On phones the revolver wheel becomes a bottom tab bar, with
-     More opening a sheet of every page.
+     pages fade in. Phones keep the revolver wheel, restyled flat and rounded.
    Nothing may scroll sideways, here too. */
 
 :root[data-design='simple'] {
@@ -257,135 +256,62 @@
   }
 }
 
-/* ---------- phones: a tab bar, and More opens a sheet of every page ---------- */
+/* ---------- phones: the revolver wheel, flat and rounded ---------- */
+/* The same corner dock as Persona (styles.css), in Simple's surfaces: a grey
+   cylinder, grey chambers, the accent on the chamber at the pin, no glow. */
 
-:root[data-design='simple'] .dock-toggle,
-:root[data-design='simple'] .dock-wheel {
-  display: none;
-}
 :root[data-design='simple'] .dock-scrim {
-  background: color-mix(in oklab, #000000 65%, transparent);
+  background: color-mix(in oklab, #000000 70%, transparent);
 }
-:root[data-design='simple'] .tabbar {
-  position: fixed;
-  z-index: 46;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 2px;
-  padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  background: color-mix(in oklab, #000000 92%, transparent);
-  backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 0 var(--p3-line-soft);
+:root[data-design='simple'] .p3-revolver__cyl {
+  background:
+    radial-gradient(circle, #000000 0 22%, transparent 23%),
+    repeating-conic-gradient(from 30deg, transparent 0 33deg, var(--p3-line-soft) 33deg 36deg),
+    var(--s-surface);
+  box-shadow: inset 0 0 0 1px var(--p3-line-soft), 0 16px 40px rgb(0 0 0 / 0.6);
 }
-:root[data-design='simple'] .tabbar .tab {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 2px;
-  min-width: 0;
-  min-height: 56px;
-  padding: 4px 2px;
-  border-radius: var(--r);
-  background: none;
-  box-shadow: none;
-  color: var(--p3-text-dim);
-  font-size: 0.75rem;
+:root[data-design='simple'] .p3-revolver__chamber {
+  background: var(--s-raised-2);
+  box-shadow: inset 0 -3px 0 var(--s-raised-3);
+  color: var(--p3-white);
   font-weight: 700;
   letter-spacing: 0;
 }
-:root[data-design='simple'] .tabbar .tab > span:last-child {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-:root[data-design='simple'] .tabbar .tab:not(:disabled):hover,
-:root[data-design='simple'] .tabbar .tab:focus-visible {
-  color: var(--p3-white);
-}
-:root[data-design='simple'] .tabbar .tab[aria-current='page'],
-:root[data-design='simple'] .tabbar .tab[aria-expanded='true'] {
-  color: var(--p3-hi);
-}
-:root[data-design='simple'] .tabbar .ico {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  max-width: 100%;
-  height: 32px;
-  border-radius: 999px;
-  transition: background-color var(--p3-d-ui) linear;
-}
-:root[data-design='simple'] .tabbar .tab[aria-current='page'] .ico {
-  background: color-mix(in oklab, var(--p3-hi) 18%, transparent);
-}
-:root[data-design='simple'] .tabbar svg,
-:root[data-design='simple'] .dock-sheet svg {
-  width: 24px;
-  height: 24px;
-}
-
-:root[data-design='simple'] .dock-sheet {
-  display: block;
-  position: fixed;
-  z-index: 45;
-  left: 50%;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  width: min(520px, calc(100vw - 16px));
-  padding: var(--p3-s3);
-  border-radius: var(--r-xl);
-  background: var(--s-raised);
-  box-shadow: inset 0 0 0 1px var(--p3-line-soft), 0 16px 40px rgb(0 0 0 / 0.6);
-  translate: -50% 0;
-  transform: translateY(8px);
-  opacity: 0;
-  visibility: hidden;
-  transition: transform var(--p3-d-ui) var(--s-ease), opacity var(--p3-d-ui) linear, visibility 0s linear var(--p3-d-ui);
-}
-:root[data-design='simple'] .dock[data-open='true'] .dock-sheet {
-  transform: none;
-  opacity: 1;
-  visibility: visible;
-  transition: transform var(--p3-d-ui) var(--s-ease), opacity var(--p3-d-ui) linear, visibility 0s;
-}
-:root[data-design='simple'] .sheet-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--p3-s2);
-}
-:root[data-design='simple'] .sheet-item {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 76px;
-  padding: var(--p3-s2) 4px;
-  border-radius: var(--r);
-  background: var(--s-raised-2);
-  box-shadow: none;
-  color: var(--p3-white);
+:root[data-design='simple'] .dock-wheel .p3-revolver__chamber {
   font-size: 0.85rem;
-  font-weight: 700;
 }
-:root[data-design='simple'] .sheet-item > span:last-child {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+:root[data-design='simple'] .p3-revolver__chamber[aria-checked='true'] {
+  background: var(--p3-hi);
+  color: var(--p3-on-hi);
+  box-shadow: inset 0 -3px 0 var(--s-press), 0 0 0 4px color-mix(in oklab, var(--p3-hi) 25%, transparent);
 }
-:root[data-design='simple'] .sheet-item:not(:disabled):hover {
-  color: var(--p3-white);
-  background: #36363a;
+:root[data-design='simple'] .p3-revolver__chamber:focus-visible {
+  outline: 2px solid var(--p3-white);
+  outline-offset: 3px;
 }
-:root[data-design='simple'] .sheet-item[aria-current='page'],
-:root[data-design='simple'] .sheet-item[aria-current='page']:not(:disabled):hover {
-  color: var(--p3-hi);
-  background: color-mix(in oklab, var(--p3-hi) 16%, var(--s-raised));
-  box-shadow: inset 0 0 0 2px var(--p3-hi);
+:root[data-design='simple'] .p3-revolver__pin {
+  border-right-color: var(--p3-hi);
+}
+/* the hub button: the accent, with the pressable ledge; open, a dark raised disc */
+:root[data-design='simple'] .dock-toggle {
+  background: var(--p3-hi);
+  box-shadow: 0 4px 0 var(--s-press), 0 8px 24px rgb(0 0 0 / 0.5);
+}
+:root[data-design='simple'] .dock-toggle i {
+  width: 22px;
+  border-radius: 2px;
+  background: var(--p3-on-hi);
+}
+:root[data-design='simple'] .dock-toggle:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--s-press);
+}
+:root[data-design='simple'] .dock[data-open='true'] .dock-toggle {
+  background: var(--s-raised);
+  box-shadow: inset 0 0 0 2px var(--p3-line);
+}
+:root[data-design='simple'] .dock[data-open='true'] .dock-toggle i {
+  background: var(--p3-white);
 }
 
 /* ---------- panels ---------- */
@@ -932,4 +858,31 @@
 }
 :root[data-design='simple'] .subj-bar span {
   border-radius: 999px;
+}
+
+/* ---------- planner ---------- */
+
+:root[data-design='simple'] .prio .p3-tabs__tab {
+  min-height: 28px;
+  padding: 4px 12px;
+  font-size: 0.8rem;
+}
+:root[data-design='simple'] .plan-date .d {
+  font-weight: 800;
+}
+:root[data-design='simple'] .plan-day.today {
+  box-shadow: none;
+  padding-left: var(--p3-s3);
+  margin: 0 calc(-1 * var(--p3-s3));
+  padding-right: var(--p3-s3);
+  border-radius: var(--r);
+  background: color-mix(in oklab, var(--p3-hi) 10%, transparent);
+}
+:root[data-design='simple'] .plan-day.today + .plan-day {
+  border-top-color: transparent;
+}
+:root[data-design='simple'] .exam-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: none;
 }

@@ -35,9 +35,10 @@ export function render(ctx) {
   );
 }
 
-function edit(ctx, exam) {
+/** The add/edit exam dialog. `defaults` pre-fills a new exam (the planner passes a date). Resolves true when saved. */
+export function edit(ctx, exam, defaults = {}) {
   const { store } = ctx;
-  const e = exam || { date: dayKey(ctx.now()) };
+  const e = exam || { date: dayKey(ctx.now()), ...defaults };
   return dialog(exam ? 'Edit exam' : 'Add exam', (close) =>
     h(
       'form.stack',
