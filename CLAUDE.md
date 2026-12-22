@@ -12,7 +12,7 @@ Akechi is a study and life tracker for students, "almost like in Persona". Its d
 - **Focus sessions:** they block distracting apps and sites until the timer ends.
 - **Accounts:** sync data between devices.
 
-It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.3**. The feature list comes from `app spec.txt`.
+It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.4**. The feature list comes from `app spec.txt`.
 
 **Togami origin.** The blocker, the auto-updater and the Android app are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed; `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
 
