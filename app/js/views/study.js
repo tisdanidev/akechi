@@ -5,7 +5,7 @@
 // Motion values (Motion, vendored in app/vendor) drive the card; the page is
 // rebuilt from the store after every sort, and `session` survives that.
 
-import { h, header } from '../ui.js';
+import { h, header, toast } from '../ui.js';
 import { keys, gauge, reduceMotion } from '../../p3kit/p3.js';
 import { animate, motionValue } from '../../vendor/motion.js';
 import { sortInto, preview, dueCards, isDue, PILES } from '../srs.js';
@@ -54,6 +54,28 @@ export function startSession(store, deck, now, practice = false) {
   const own = store.all('cards').filter((c) => c.deckId === deck.id);
   const queue = practice ? shuffle(own.map((c) => c.id)) : dueCards(own, now).map((c) => c.id);
   session = fresh(deck.id, queue, { practice });
+}
+
+/**
+ * Shuffles the cards still to sort (the queue from `pos` on). Sorted cards keep
+ * their places, so Undo still finds them. The top card always changes, so the
+ * shuffle is visible.
+ */
+function shuffleRest(ctx) {
+  const s = session;
+  if (!s || held || s.queue.length - s.pos < 2) return;
+  const rest = s.queue.slice(s.pos);
+  const top = rest[0];
+  shuffle(rest);
+  if (rest[0] === top) {
+    const j = 1 + Math.floor(Math.random() * (rest.length - 1));
+    [rest[0], rest[j]] = [rest[j], rest[0]];
+  }
+  s.queue.splice(s.pos, rest.length, ...rest);
+  s.flipped = false;
+  s.enter = 'next';
+  ctx.refresh();
+  toast(`${rest.length} cards shuffled`, 'Shuffled');
 }
 
 /** The card at the front of the queue; cards deleted meanwhile drop out. */
@@ -285,12 +307,18 @@ function cardScreen(ctx, deck, card) {
     flip,
     fling,
     undo: () => undo(ctx),
+    shuffle: () => shuffleRest(ctx),
   };
 
   const sub = s.round > 1 ? `Round ${s.round}: the Bad pile again · ${left} to go` : s.practice ? `Practice, whole deck · ${left} to go` : `${left} to go`;
   return h(
     'section.page.study',
-    header(deck.name, sub, h('button', { onclick: () => ctx.go(`#/cards?deck=${deck.id}`) }, 'Stop')),
+    header(
+      deck.name,
+      sub,
+      h('button', { type: 'button', disabled: left < 2, 'aria-keyshortcuts': 'S', title: 'Shuffle the cards still to go (S)', onclick: () => shuffleRest(ctx) }, 'Shuffle'),
+      h('button', { onclick: () => ctx.go(`#/cards?deck=${deck.id}`) }, 'Stop'),
+    ),
     h('div.study-progress', gauge('Done', s.pos, total, { text: `${s.pos} / ${total}` })),
     stage,
     h('div.piles', PILES.map((p) => buttons[p])),
@@ -298,7 +326,7 @@ function cardScreen(ctx, deck, card) {
       'div.study-foot',
       undoBtn,
       h('p.hint-touch', 'Swipe right for Good, left for Bad, straight up or down for Kinda'),
-      h('div.hint-keys', keys([['Space', 'Flip'], ['←', 'Bad'], ['↑↓', 'Kinda'], ['→', 'Good'], ['Z', 'Undo']])),
+      h('div.hint-keys', keys([['Space', 'Flip'], ['←', 'Bad'], ['↑↓', 'Kinda'], ['→', 'Good'], ['Z', 'Undo'], ['S', 'Shuffle']])),
     ),
   );
 }
@@ -400,8 +428,8 @@ function doneScreen(ctx, deck) {
   );
 }
 
-// Keys while reviewing: ← Bad, → Good, ↑/↓ Kinda, Space/Enter flips, Z or
-// Backspace (or Ctrl+Z) undoes. Only when focus is on the page, not the menu.
+// Keys while reviewing: ← Bad, → Good, ↑/↓ Kinda, Space/Enter flips, S shuffles
+// the cards still to go, Z or Backspace (or Ctrl+Z) undoes. Only when focus is on the page, not the menu.
 document.addEventListener('keydown', (e) => {
   if (!live || e.defaultPrevented || e.altKey || e.metaKey || e.repeat) return;
   if (live.el ? !live.el.isConnected : !document.querySelector('.study-done')) return (live = null);
@@ -415,6 +443,11 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.ctrlKey || !live.el) return;
+  if (k === 's' || k === 'S') {
+    e.preventDefault();
+    live.shuffle();
+    return;
+  }
   const onButton = t.tagName === 'BUTTON';
   const pile = { ArrowLeft: 'bad', ArrowRight: 'good', ArrowUp: 'kinda', ArrowDown: 'kinda' }[k];
   if (pile) {
