@@ -1,0 +1,935 @@
+/* Akechi's Simple design: plain black, rounded and quiet, in the spirit of the
+   all-black study apps. It restyles the same markup as the Persona design
+   (styles.css on the P3 Kit) and only applies under <html data-design="simple">
+   (Settings › Appearance › Design; ui.js applyDesign).
+
+   How it works:
+   - The kit's tokens are overridden first: black page, grey surfaces, Nunito,
+     no skew (--p3-skew: 0) and no cut corners (clip-path: none below).
+   - The colour theme only sets the accent (--p3-hi): Blue, Pink or Green.
+     The accent marks the primary action, the open page and the selected day,
+     nothing else. A selected segment is a surface step (--s-raised-3).
+   - Black text only sits on the accent or a pile colour.
+   - Weights: 800 titles and big figures, 700 headings and buttons, 600 labels.
+     Sentence case, no tracked uppercase. Shortcut keys are keycaps.
+   - Spacing on the 4px grid; one ease-out (--s-ease) for things that enter.
+   - Base rules for plain buttons and fields use :where() so they stay at zero
+     specificity, like styles.css does, and classed elements keep control.
+   - No abyss, no cover transition and no shatter (main.js and ui.js skip them);
+     pages fade in. On phones the revolver wheel becomes a bottom tab bar, with
+     More opening a sheet of every page.
+   Nothing may scroll sideways, here too. */
+
+:root[data-design='simple'] {
+  --p3-abyss: #000000;
+  --p3-deep: #1c1c1e;
+  --p3-ice: #e5e5ea;
+  --p3-white: #ffffff;
+  --p3-ink: #000000;
+  --p3-panel: #121214;
+  --p3-panel-solid: #121214;
+  --p3-line: #3a3a3e;
+  --p3-line-soft: #26262a;
+  --p3-glow: transparent;
+  --p3-text-dim: #98989f;
+  --p3-on-hi: #000000;
+  --p3-caustic-a: #000000;
+  --p3-caustic-b: #000000;
+
+  --p3-font: 'Nunito Variable', 'Nunito', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --p3-pixel: var(--p3-font);
+  --p3-cut: 0px;
+  --p3-cut-sm: 0px;
+  --p3-skew: 0deg;
+
+  /* Simple's own roles */
+  --s-surface: #121214; /* cards */
+  --s-raised: #1c1c1e; /* fields, sheets, dialogs */
+  --s-raised-2: #2c2c2e; /* hover, chips on raised */
+  --s-raised-3: #3a3a3e; /* the selected segment */
+  --s-press: color-mix(in oklab, var(--p3-hi) 52%, #000000); /* the ledge under a primary button */
+  --s-ease: cubic-bezier(0.22, 1, 0.36, 1); /* one ease-out for everything that enters */
+  --r-sm: 10px;
+  --r: 14px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+
+  /* Blue (Tide) */
+  --p3-hi: #4fa3ff;
+  --p3-tide: #2f7de1;
+  --p3-hp: #58cc02;
+  --p3-sp: #ff9600;
+  --p3-danger: #ff4b4b;
+  --kinda: #ffc800;
+}
+:root[data-design='simple'][data-p3-theme='portable'] {
+  --p3-hi: #ff7aa8;
+  --p3-tide: #e0457f;
+  --p3-hp: #58cc02;
+  --p3-sp: #ffb020;
+  --p3-danger: #ff4b4b;
+  --kinda: #ffd23f;
+}
+:root[data-design='simple'][data-p3-theme='darkhour'] {
+  --p3-hi: #6fdc3c;
+  --p3-tide: #3fa31b;
+  --p3-hp: #58cc02;
+  --p3-sp: #ce82ff;
+  --p3-danger: #ff4b4b;
+  --kinda: #ffc800;
+}
+
+/* ---------- type: upright and rounded everywhere ---------- */
+
+:root[data-design='simple'] *,
+:root[data-design='simple'] *::before,
+:root[data-design='simple'] *::after {
+  font-style: normal;
+  font-stretch: normal;
+  -webkit-text-stroke: 0;
+}
+:root[data-design='simple'] h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+:root[data-design='simple'] h3 {
+  font-weight: 700;
+  color: var(--p3-text-dim);
+}
+:root[data-design='simple'] .page-title {
+  font-size: clamp(1.9rem, 6vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--p3-white);
+  padding-right: 0;
+}
+:root[data-design='simple'] .sub {
+  font-weight: 600;
+}
+
+/* ---------- shell ---------- */
+
+:root[data-design='simple'] .p3-abyss {
+  display: none;
+}
+:root[data-design='simple'] .topbar {
+  background: color-mix(in oklab, #000000 88%, transparent);
+  box-shadow: inset 0 -1px 0 var(--p3-line-soft);
+}
+:root[data-design='simple'] .topbar-title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  padding-right: 0;
+}
+:root[data-design='simple'] .topbar-right,
+:root[data-design='simple'] .focus-chip {
+  font-weight: 700;
+}
+:root[data-design='simple'] .sync-dot {
+  border-radius: 50%;
+}
+:root[data-design='simple'] .brand-name {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--p3-white);
+}
+
+/* the desktop menu: icon + label rows, the cursor is a rounded tinted pill */
+@media (min-width: 900px) {
+  :root[data-design='simple'] .sidebar {
+    background: #000000;
+    box-shadow: inset -1px 0 0 var(--p3-line-soft);
+    backdrop-filter: none;
+  }
+}
+:root[data-design='simple'] .nav {
+  --p3-cmd-size: 1rem;
+  --p3-cmd-h: 48px;
+}
+:root[data-design='simple'] .nav .p3-cmd__btn {
+  align-items: center;
+  gap: var(--p3-s3);
+  padding: 0 var(--p3-s3);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--p3-text-dim);
+  animation: none; /* one entrance on load: the page, not the menu */
+}
+:root[data-design='simple'] .nav .p3-cmd__btn[aria-current='true'] {
+  color: var(--p3-hi);
+  transform: none;
+}
+:root[data-design='simple'] .nav .p3-cmd__btn[data-page='true']:not([aria-current='true']) {
+  color: var(--p3-white);
+}
+:root[data-design='simple'] .nav .p3-cmd__btn[data-page='true']:not([aria-current='true'])::before {
+  left: -8px;
+  border-radius: 2px;
+}
+:root[data-design='simple'] .nav .ico {
+  display: grid;
+  flex: none;
+}
+:root[data-design='simple'] .nav .ico svg {
+  width: 20px;
+  height: 20px;
+}
+/* the page's number key: a keycap, not a count pill */
+:root[data-design='simple'] .p3-cmd__hint,
+:root[data-design='simple'] .key-hint kbd {
+  margin-right: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--s-raised-2);
+  box-shadow: inset 0 -1px 0 var(--p3-line);
+  color: var(--p3-ice);
+  font-family: var(--p3-font);
+  font-size: var(--p3-t-px);
+  font-weight: 600;
+}
+:root[data-design='simple'] .p3-lightbar {
+  left: 0;
+}
+:root[data-design='simple'] .p3-lightbar::before {
+  border-radius: var(--r);
+  background: color-mix(in oklab, var(--p3-hi) 14%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--p3-hi) 75%, transparent);
+}
+:root[data-design='simple'] .p3-lightbar::after {
+  content: none;
+}
+:root[data-design='simple'] .p3-keys {
+  font-weight: 600;
+}
+:root[data-design='simple'] .p3-keys kbd {
+  border-radius: 6px;
+  background: var(--s-raised-2);
+  color: var(--p3-white);
+  padding: 2px 6px;
+}
+
+/* page changes: the screen wipe (simple/wipe.js) over the content area only, so
+   the tab bar, top bar and sidebar stay put */
+.s-wipe {
+  position: fixed;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.s-wipe__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  will-change: transform;
+}
+.s-wipe__band > * {
+  flex: none;
+  height: 100%;
+  border-radius: 28px;
+}
+.s-wipe__lead {
+  background: var(--p3-hi);
+}
+.s-wipe__body {
+  position: relative;
+  z-index: 1;
+  background: var(--p3-abyss);
+}
+.s-wipe__trail {
+  background: color-mix(in oklab, var(--p3-hi) 38%, var(--s-raised));
+}
+
+/* the first screen (and the update prompt) fades up: the one entrance on load */
+:root[data-design='simple'] .main.entering .page > * {
+  animation: simple-in var(--p3-d-enter) var(--s-ease) both;
+  animation-delay: calc(var(--i, 0) * var(--p3-stagger));
+}
+@keyframes simple-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ---------- phones: a tab bar, and More opens a sheet of every page ---------- */
+
+:root[data-design='simple'] .dock-toggle,
+:root[data-design='simple'] .dock-wheel {
+  display: none;
+}
+:root[data-design='simple'] .dock-scrim {
+  background: color-mix(in oklab, #000000 65%, transparent);
+}
+:root[data-design='simple'] .tabbar {
+  position: fixed;
+  z-index: 46;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: color-mix(in oklab, #000000 92%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 var(--p3-line-soft);
+}
+:root[data-design='simple'] .tabbar .tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px 2px;
+  border-radius: var(--r);
+  background: none;
+  box-shadow: none;
+  color: var(--p3-text-dim);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:root[data-design='simple'] .tabbar .tab > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-design='simple'] .tabbar .tab:not(:disabled):hover,
+:root[data-design='simple'] .tabbar .tab:focus-visible {
+  color: var(--p3-white);
+}
+:root[data-design='simple'] .tabbar .tab[aria-current='page'],
+:root[data-design='simple'] .tabbar .tab[aria-expanded='true'] {
+  color: var(--p3-hi);
+}
+:root[data-design='simple'] .tabbar .ico {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  max-width: 100%;
+  height: 32px;
+  border-radius: 999px;
+  transition: background-color var(--p3-d-ui) linear;
+}
+:root[data-design='simple'] .tabbar .tab[aria-current='page'] .ico {
+  background: color-mix(in oklab, var(--p3-hi) 18%, transparent);
+}
+:root[data-design='simple'] .tabbar svg,
+:root[data-design='simple'] .dock-sheet svg {
+  width: 24px;
+  height: 24px;
+}
+
+:root[data-design='simple'] .dock-sheet {
+  display: block;
+  position: fixed;
+  z-index: 45;
+  left: 50%;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  width: min(520px, calc(100vw - 16px));
+  padding: var(--p3-s3);
+  border-radius: var(--r-xl);
+  background: var(--s-raised);
+  box-shadow: inset 0 0 0 1px var(--p3-line-soft), 0 16px 40px rgb(0 0 0 / 0.6);
+  translate: -50% 0;
+  transform: translateY(8px);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform var(--p3-d-ui) var(--s-ease), opacity var(--p3-d-ui) linear, visibility 0s linear var(--p3-d-ui);
+}
+:root[data-design='simple'] .dock[data-open='true'] .dock-sheet {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition: transform var(--p3-d-ui) var(--s-ease), opacity var(--p3-d-ui) linear, visibility 0s;
+}
+:root[data-design='simple'] .sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--p3-s2);
+}
+:root[data-design='simple'] .sheet-item {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 76px;
+  padding: var(--p3-s2) 4px;
+  border-radius: var(--r);
+  background: var(--s-raised-2);
+  box-shadow: none;
+  color: var(--p3-white);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+:root[data-design='simple'] .sheet-item > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-design='simple'] .sheet-item:not(:disabled):hover {
+  color: var(--p3-white);
+  background: #36363a;
+}
+:root[data-design='simple'] .sheet-item[aria-current='page'],
+:root[data-design='simple'] .sheet-item[aria-current='page']:not(:disabled):hover {
+  color: var(--p3-hi);
+  background: color-mix(in oklab, var(--p3-hi) 16%, var(--s-raised));
+  box-shadow: inset 0 0 0 2px var(--p3-hi);
+}
+
+/* ---------- panels ---------- */
+
+:root[data-design='simple'] .card,
+:root[data-design='simple'] .p3-panel {
+  clip-path: none;
+  backdrop-filter: none;
+  border-radius: var(--r-lg);
+  background: var(--s-surface);
+  box-shadow: inset 0 0 0 1px var(--p3-line-soft);
+  padding: var(--p3-s4);
+}
+@media (min-width: 560px) {
+  :root[data-design='simple'] .card {
+    padding: var(--p3-s5);
+  }
+}
+:root[data-design='simple'] .note {
+  border-radius: var(--r);
+  background: color-mix(in oklab, var(--p3-hi) 12%, transparent);
+  box-shadow: none;
+  color: var(--p3-white);
+}
+:root[data-design='simple'] details.card summary {
+  font-weight: 700;
+}
+
+/* ---------- buttons: rounded, with a ledge you press down ---------- */
+
+:where(:root[data-design='simple']) :where(button:not([class*='p3-'])) {
+  --bg: transparent;
+  --fg: var(--p3-white);
+  --edge: var(--p3-line);
+  clip-path: none;
+  border-radius: var(--r);
+  padding: 0 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: inset 0 0 0 2px var(--edge), 0 3px 0 var(--edge);
+  transition: background-color 120ms linear, transform 80ms ease-out, box-shadow 80ms ease-out;
+}
+/* (0,0,1): beats styles.css's `button { font: inherit }`, loses to any class */
+:where(:root[data-design='simple']) button {
+  font-weight: 700;
+}
+:where(:root[data-design='simple']) :where(button:not([class*='p3-']))::before {
+  content: none;
+}
+:where(:root[data-design='simple']) :where(button:not([class*='p3-'])):not(:disabled):hover {
+  --bg: var(--s-raised);
+  color: var(--fg);
+}
+:where(:root[data-design='simple']) :where(button:not([class*='p3-'])):focus-visible {
+  color: var(--fg);
+  outline: 2px solid var(--p3-hi);
+  outline-offset: 3px;
+}
+:where(:root[data-design='simple']) :where(button:not([class*='p3-'])):not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: inset 0 0 0 2px var(--edge);
+}
+:root[data-design='simple'] button.primary {
+  --bg: var(--p3-hi);
+  --fg: var(--p3-on-hi);
+  color: var(--p3-on-hi);
+  box-shadow: 0 4px 0 var(--s-press);
+}
+:root[data-design='simple'] button.primary:not(:disabled):hover {
+  --bg: color-mix(in oklab, var(--p3-hi) 88%, #ffffff);
+}
+:root[data-design='simple'] button.primary:not(:disabled):active {
+  transform: translateY(4px);
+  box-shadow: none;
+}
+:root[data-design='simple'] button.danger {
+  --fg: var(--p3-danger);
+  --edge: color-mix(in oklab, var(--p3-danger) 45%, transparent);
+  color: var(--p3-danger);
+  box-shadow: inset 0 0 0 2px var(--edge), 0 3px 0 var(--edge);
+}
+:root[data-design='simple'] button.danger:not(:disabled):hover {
+  --bg: color-mix(in oklab, var(--p3-danger) 14%, transparent);
+  color: var(--p3-danger);
+}
+:root[data-design='simple'] button.link,
+:root[data-design='simple'] button.icon {
+  box-shadow: none;
+}
+:root[data-design='simple'] button.link:not(:disabled):active,
+:root[data-design='simple'] button.icon:not(:disabled):active {
+  box-shadow: none;
+}
+:root[data-design='simple'] button.icon {
+  border-radius: 999px;
+}
+:root[data-design='simple'] button:disabled {
+  box-shadow: inset 0 0 0 2px var(--p3-line-soft);
+}
+:root[data-design='simple'] button.primary:disabled {
+  box-shadow: none;
+}
+
+/* ---------- fields ---------- */
+
+:where(:root[data-design='simple']) :is(input, select, textarea) {
+  border: 2px solid var(--p3-line-soft);
+  border-radius: var(--r);
+  background-color: var(--s-raised);
+  padding: 8px 12px;
+}
+:where(:root[data-design='simple']) :is(input, select, textarea):focus {
+  border-color: var(--p3-hi);
+  background-color: var(--s-raised);
+}
+:where(:root[data-design='simple']) select {
+  padding-right: 36px;
+}
+:root[data-design='simple'] select option {
+  background: var(--s-raised);
+}
+:root[data-design='simple'] input[type='checkbox'] {
+  border-radius: 8px;
+  background: var(--s-raised);
+  box-shadow: inset 0 0 0 2px var(--p3-line);
+}
+:root[data-design='simple'] input[type='checkbox']:checked {
+  background: var(--p3-hi);
+  box-shadow: none;
+}
+:root[data-design='simple'] input[type='checkbox']:checked::after {
+  transform: scale(1);
+}
+:root[data-design='simple'] input.swatch {
+  border-radius: var(--r-sm);
+  background: var(--s-raised);
+  box-shadow: inset 0 0 0 2px var(--p3-line-soft);
+}
+:root[data-design='simple'] input.inline {
+  border-radius: 8px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
+}
+:root[data-design='simple'] input.inline:hover,
+:root[data-design='simple'] input.inline:focus {
+  border-color: var(--p3-hi);
+}
+:root[data-design='simple'] .label {
+  font-weight: 600;
+}
+
+/* ---------- chips, tags and tabs ---------- */
+
+:root[data-design='simple'] .tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--c) 26%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 60%, transparent);
+  font-weight: 700;
+  vertical-align: 0;
+}
+:root[data-design='simple'] .pill {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--s-raised-2);
+  font-weight: 700;
+}
+:root[data-design='simple'] .pill.accent {
+  background: color-mix(in oklab, var(--p3-hi) 18%, transparent);
+}
+:root[data-design='simple'] .chip {
+  padding-left: 14px;
+  border-radius: 999px;
+  background: var(--s-raised);
+  box-shadow: none;
+}
+:root[data-design='simple'] .chip button.icon {
+  min-height: 36px;
+}
+
+/* one-of-few choice: a segmented control */
+:root[data-design='simple'] .p3-tabs {
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r);
+  background: var(--s-raised);
+}
+:root[data-design='simple'] .p3-tabs__tab {
+  min-height: 36px;
+  padding: 8px 16px;
+  line-height: 20px;
+  border-radius: var(--r-sm);
+  font-weight: 700;
+  color: var(--p3-text-dim);
+  transition: background-color var(--p3-d-ui) linear, color var(--p3-d-ui) linear;
+}
+:root[data-design='simple'] .p3-tabs__tab:not([aria-selected='true']):hover {
+  color: var(--p3-white);
+}
+/* the selected segment is a surface step, not the accent: the accent stays for actions and the open page */
+:root[data-design='simple'] .p3-tabs__tab[aria-selected='true'] {
+  background: var(--s-raised-3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  color: var(--p3-white);
+}
+:root[data-design='simple'] .p3-tabs .p3-tabs__tab[aria-selected='true']::after {
+  content: none;
+}
+
+/* ---------- gauges ---------- */
+
+:root[data-design='simple'] .p3-gauge__label {
+  font-weight: 700;
+}
+:root[data-design='simple'] .p3-gauge__track {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--s-raised-2);
+  box-shadow: none;
+}
+:root[data-design='simple'] .p3-gauge__track::after,
+:root[data-design='simple'] .p3-gauge__fill::after {
+  content: none;
+}
+:root[data-design='simple'] .p3-gauge__fill,
+:root[data-design='simple'] .p3-gauge__ghost {
+  border-radius: 999px;
+}
+:root[data-design='simple'] .p3-gauge__value {
+  font-weight: 700;
+}
+
+/* ---------- today ---------- */
+
+:root[data-design='simple'] .week-tile {
+  clip-path: none;
+  border-radius: var(--r);
+  background: var(--s-surface);
+  box-shadow: inset 0 0 0 1px var(--p3-line-soft);
+}
+:root[data-design='simple'] .week-tile:not(.sel):hover {
+  box-shadow: inset 0 0 0 2px var(--p3-line);
+}
+/* Nunito is wider than Saira's narrow cut: scale the weekday so "TODAY" fits a 320px row */
+:root[data-design='simple'] .week-tile .wd {
+  font-size: min(0.8125rem, 3.2vw);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Nunito's digits are wider than Saira's narrow ones: size to the row so "28" never breaks */
+:root[data-design='simple'] .week-tile .dn {
+  font-size: min(var(--p3-t-xl), 6vw);
+  font-weight: 700;
+  white-space: nowrap;
+}
+:root[data-design='simple'] .week-tile.sel,
+:root[data-design='simple'] .week-tile.sel:hover {
+  background: var(--p3-hi);
+  box-shadow: none;
+}
+:root[data-design='simple'] .dot {
+  width: 6px;
+  border-radius: 50%;
+}
+:root[data-design='simple'] .week-tile.sel .dot.exam {
+  transform: none;
+  opacity: 0.55;
+}
+:root[data-design='simple'] .today-hero .p3-hud__date,
+:root[data-design='simple'] .p3-hud__date b {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+:root[data-design='simple'] .today-hero .p3-hud__date {
+  font-size: clamp(3rem, 16vw, 8rem);
+}
+:root[data-design='simple'] .p3-hud__day {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+:root[data-design='simple'] .p3-hud__period {
+  font-weight: 700;
+}
+:root[data-design='simple'] .countdown .n {
+  font-weight: 800;
+}
+:root[data-design='simple'] .countdown b {
+  font-weight: 700;
+}
+:root[data-design='simple'] .stat {
+  clip-path: none;
+  border-radius: var(--r-lg);
+  background: var(--s-surface);
+  box-shadow: inset 0 0 0 1px var(--p3-line-soft);
+}
+:root[data-design='simple'] button.stat:not(:disabled):hover {
+  background: var(--s-raised);
+  color: var(--p3-white);
+}
+:root[data-design='simple'] .stat .v {
+  font-size: clamp(1.05rem, 4.4vw, var(--p3-t-xl));
+  font-weight: 800;
+}
+:root[data-design='simple'] .stat .l {
+  font-weight: 600;
+}
+
+/* ---------- calendar ---------- */
+
+:root[data-design='simple'] .cal-wd {
+  font-weight: 700;
+}
+:root[data-design='simple'] .cal-day {
+  border-radius: var(--r-sm);
+  background: var(--s-surface);
+}
+:root[data-design='simple'] .cal-day:hover {
+  box-shadow: inset 0 0 0 2px var(--p3-line);
+}
+:root[data-design='simple'] .cal-day .num {
+  font-weight: 600;
+  border-radius: 999px;
+}
+:root[data-design='simple'] .cal-day.today .num {
+  font-weight: 800;
+}
+:root[data-design='simple'] .cal-day.sel,
+:root[data-design='simple'] .cal-day.sel:hover {
+  box-shadow: none;
+}
+:root[data-design='simple'] .mark {
+  border-radius: 4px;
+}
+:root[data-design='simple'] .mark.exam {
+  box-shadow: none;
+}
+:root[data-design='simple'] .cal-day.sel .mark {
+  box-shadow: none;
+}
+@media (max-width: 559px) {
+  :root[data-design='simple'] .mark,
+  :root[data-design='simple'] .cal-day.sel .mark {
+    width: 6px;
+    border-radius: 50%;
+  }
+}
+
+/* ---------- exams ---------- */
+
+:root[data-design='simple'] .count {
+  clip-path: none;
+  border-radius: var(--r);
+  background: var(--s-raised);
+  box-shadow: none;
+}
+:root[data-design='simple'] .count .n {
+  font-weight: 800;
+}
+:root[data-design='simple'] .count.soon {
+  background: color-mix(in oklab, var(--exam) 16%, transparent);
+  box-shadow: inset 0 0 0 2px var(--exam);
+}
+
+/* ---------- flashcards ---------- */
+
+:root[data-design='simple'] .deck-open .title {
+  font-weight: 800;
+}
+:root[data-design='simple'] .deck-open:not(:disabled):hover,
+:root[data-design='simple'] .deck-open:focus-visible {
+  --bg: transparent;
+  color: var(--p3-hi);
+}
+:root[data-design='simple'] .group-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+:root[data-design='simple'] .fc-stage::before,
+:root[data-design='simple'] .fc-stage::after {
+  clip-path: none;
+  border-radius: var(--r-xl);
+  background: var(--s-raised);
+}
+:root[data-design='simple'] .fc-face {
+  clip-path: none;
+  border-radius: var(--r-xl);
+  background: var(--s-raised);
+  /* the border takes the pile colour as the card leans */
+  box-shadow: inset 0 0 0 calc(2px + var(--lean) * 2px) color-mix(in oklab, var(--lean-c) calc(var(--lean) * 100%), var(--p3-line-soft));
+  padding: var(--p3-s5);
+}
+:root[data-design='simple'] .fc:focus-visible .fc-face {
+  box-shadow: inset 0 0 0 3px var(--p3-hi);
+}
+:root[data-design='simple'] .fc-back {
+  background: color-mix(in oklab, var(--p3-hi) 7%, var(--s-raised));
+}
+:root[data-design='simple'] .fc-tag {
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-design='simple'] .fc-text {
+  font-weight: 700;
+}
+:root[data-design='simple'] .fc-text.long {
+  font-weight: 600;
+}
+:root[data-design='simple'] .fc-num,
+:root[data-design='simple'] .fc-foot {
+  font-weight: 600;
+}
+:root[data-design='simple'] .fc-stamp {
+  border-radius: var(--r);
+  background: #000000;
+  font-weight: 800;
+}
+:root[data-design='simple'] .pile-mark {
+  width: 8px;
+  border-radius: 999px;
+}
+:root[data-design='simple'] .pile-count,
+:root[data-design='simple'] .pile-big {
+  font-weight: 800;
+}
+:root[data-design='simple'] .pile-total .pile-name {
+  font-weight: 700;
+}
+/* a drag past the line fills its pile with the pile colour */
+:root[data-design='simple'] button.pile.armed {
+  --bg: var(--c);
+  --edge: color-mix(in oklab, var(--c) 52%, #000000);
+  color: #000000;
+}
+:root[data-design='simple'] button.pile.armed .pile-mark {
+  background: #000000;
+}
+
+/* ---------- focus ---------- */
+
+:root[data-design='simple'] .focus-what {
+  font-weight: 800;
+}
+:root[data-design='simple'] .timer {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-shadow: none;
+}
+:root[data-design='simple'] .block-screen {
+  background: color-mix(in oklab, #000000 86%, var(--danger));
+}
+:root[data-design='simple'] .block-box {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+/* ---------- dialogs and toasts ---------- */
+
+:root[data-design='simple'] .p3-modal::backdrop {
+  background: color-mix(in oklab, #000000 70%, transparent);
+  backdrop-filter: blur(2px);
+}
+:root[data-design='simple'] .dialog > .p3-panel {
+  border-radius: var(--r-xl);
+  background: var(--s-raised);
+  padding: var(--p3-s5);
+}
+:root[data-design='simple'] .p3-modal[open] .p3-panel {
+  animation-name: simple-pop;
+}
+@keyframes simple-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+:root[data-design='simple'] .p3-panel__title {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+:root[data-design='simple'] .p3-toast {
+  justify-self: center;
+  width: min(440px, calc(100vw - 32px));
+  padding: 12px 18px;
+  border-radius: var(--r-lg);
+  background: var(--s-raised-2);
+  color: var(--p3-white);
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+  animation-name: simple-drop;
+}
+:root[data-design='simple'] .p3-toast[data-leaving='true'] {
+  animation-name: simple-lift;
+}
+:root[data-design='simple'] .p3-toast__tag {
+  padding: 0;
+  background: none;
+  color: var(--p3-hi);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+@keyframes simple-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes simple-lift {
+  to {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* ---------- update prompt and summary ---------- */
+
+:root[data-design='simple'] .update-screen {
+  background: #000000;
+}
+:root[data-design='simple'] .update-box {
+  animation-name: simple-in;
+}
+:root[data-design='simple'] .update-notes {
+  border-radius: var(--r);
+  background: var(--s-raised);
+  box-shadow: none;
+}
+:root[data-design='simple'] .period-nav .period {
+  font-weight: 700;
+}
+:root[data-design='simple'] .subj-name {
+  font-weight: 700;
+}
+:root[data-design='simple'] .subj-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--s-raised-2);
+  box-shadow: none;
+}
+:root[data-design='simple'] .subj-bar span {
+  border-radius: 999px;
+}

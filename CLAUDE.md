@@ -4,7 +4,7 @@
 
 ## Synopsis
 
-Akechi is a study and life tracker for students, "almost like in Persona". It covers:
+Akechi is a study and life tracker for students, "almost like in Persona". Its default look is the plain black, rounded **Simple** design; the Persona 3 look is still available in Settings. It covers:
 
 - **Exams:** a tracker with countdowns.
 - **Study calendar:** plan topics and minutes for each day.
@@ -48,6 +48,7 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
 - **Flashcards:**
   - Decks (optionally in a folder and tied to a subject) and cards.
   - Folders are their own record kind (`folders`, just a name). The deck list has shoulder tabs to group decks by **Folders** or **Subjects** (`#/cards?by=folder|subject`, last choice saved per device under `akechi.cards.by`). Ungrouped decks go under "No folder" / "No subject" at the end. Empty folders still show. Each group has "Add deck" (pre-fills that folder or subject); folders also have "Edit folder". Deleting a folder keeps its decks and leaves them without a folder. Grouping logic: `groupDecks` in `views/cards.js`.
+  - **Adding cards by keyboard** (`addCardKeys` in `views/cards.js`): Tab on Front goes to Back; Tab on a filled Back adds the card and puts the cursor in the next card's Front; Ctrl/⌘+Enter adds from either field. If a field is empty, these move the cursor to it instead. Shift+Tab, and Tab on an empty Back, work as usual. A hint shows under the form except on touch-only devices (`.key-hint`). `store.put` re-renders the page synchronously, so after adding, the code focuses the *new* form's Front with `document.querySelector`.
   - **Review** (`views/study.js`, `#/cards?deck=&study=1`): one card at a time, Quizlet-style. Tap/click/Space flips it (3D flip), and you sort it into one of three piles: **Bad** (swipe left, ←), **Kinda** (swipe straight up or down, ↑/↓), **Good** (swipe right, →), or tap the pile buttons. **Undo** (button, Z or Backspace) puts the last card back on top with its old schedule.
     - Swipe rules (constants at the top of `study.js`): left/right sort after 30% of the card's width (80–140 px) or a quick flick. Kinda is made deliberately harder: the swipe must stay within about ±25° of vertical (`KINDA_CONE`) and go 1.3× as far (`KINDA_REACH`), so taps and sloppy diagonals never land in it. Less than 8 px of movement is a tap (flip). While dragging, a stamp on the card and the lit pile button show where it will go.
     - Piles map onto the SM-2 grades in `srs.js` (`PILE_GRADE`: bad → again, kinda → hard, good → good; `easy` is no longer offered). Old schedules carry on unchanged.
@@ -62,11 +63,22 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - **Windows:** `tauri-plugin-updater` reads `releases/latest/download/latest.json`, checks the installer's signature against `plugins.updater.pubkey` in `tauri.conf.json`, installs (NSIS, passive) and restarts.
   - **Android:** `AkechiPlugin.updateLatest` fetches `latest-android.json` ({ version, notes, url }); Rust compares versions; `Updater.kt` downloads the APK and hands it to PackageInstaller. The first time Android asks to allow *Install unknown apps*; the update carries on when Akechi is back in front. Android only installs it if it's signed with the same key.
   - The browser build can show the prompt with `akechiUpdatePreview()` in the console.
+- **Designs** (Settings › Appearance › Design, saved per device under `akechi.design`):
+  - **Simple** (`simple`, **the default**: `DEFAULT_DESIGN` in `ui.js`, `boot.js` and `data-design` in `index.html`): plain black, rounded and quiet, in the spirit of the all-black study apps. `app/simple/simple.css` restyles the same markup under `<html data-design="simple">`: it overrides the kit tokens (black page, grey surfaces, `--p3-skew: 0`, no cut corners), uses Nunito (bundled in `app/simple/fonts/`), and gives buttons a pressable ledge. The colour theme only picks the accent there (labelled Blue / Pink / Green).
+  - **Persona** (`p3`): the P3 Kit look described under Rules. It's only used when someone picks it in Settings, which saves `p3`.
+  - Simple has no abyss, no cover transition and no shatter (`main.js` `onHash` and `ui.js` `applyTheme` check the design). Page changes use a **screen wipe** instead (`app/simple/wipe.js`, same `onCovered`/`onDone` contract as `screenTransition`):
+    - A black panel with rounded ends sweeps across, with an accent band leading and a dimmer band trailing. It takes 230 ms to cover; the page swaps; then 340 ms to clear.
+    - It sweeps right-to-left when the new page is further down `ROUTES`, left-to-right going back.
+    - It only covers the content area (`wipeRect()` in `main.js`): right of the sidebar on desktop, between the top bar and the tab bar on phones. The tab bar, title and menu update immediately.
+    - A new wipe finishes the one in flight. Reduced motion swaps instantly. `reduceMotion()` reads a value cached in `p3.js`, so in tests change it with `setMotionPref`, not by writing localStorage. Phones get a bottom **tab bar** (Today, Calendar, Cards, Focus, More; `tab: true` in `ROUTES`), and More opens a sheet with every page (3-column grid, arrow keys move). The desktop sidebar adds page icons (`ICONS` in `main.js`, hidden in Persona).
+  - `js/boot.js` runs in `<head>` and sets `data-design` and `data-p3-theme` before the first paint, so Simple doesn't flash blue on start.
+  - `ui.js` exports `DESIGNS`, `getDesign` and `applyDesign`. `applyDesign` re-runs `applyTheme`, so the status-bar colour follows the page background.
 - **Account and sync:**
   - Supabase project `dyvgtjkiuksvqrzqvogs` over plain `fetch` (`sync.js`), no SDK.
   - **Sign-in is one passphrase**, no email. `passphrase.js` normalises it (NFKC, trim, collapse spaces, lowercase) and runs PBKDF2-SHA256 (salt `akechi/passphrase/v1`, 100k iterations, 48 bytes): 16 bytes → `<hex>@akechi.invalid`, 32 bytes → the password. Same passphrase = same account on desktop, Android and browser. **Changing the salt, iterations or normalisation locks everyone out of their account.**
-  - Sign in = GoTrue password grant. On `invalid_credentials` the Account page asks "New account?", then `createAccount` calls the `passphrase` edge function (creates the user already confirmed, so no mail goes to the fake address; only accepts hex ids) and signs in. A 409 there means it already exists, which is fine.
-  - The Account page shows an account code (`XXXX-XXXX`, from the email) so you can see two devices are on the same account. "Suggest one" makes 5 random words. Minimum 12 characters. There's no reset.
+  - All of this lives on the **Settings** page (`views/settings.js`, `#/settings`; it was called Account, and `#/account` still opens it through `ALIASES` in `main.js`).
+  - Sign in = GoTrue password grant. On `invalid_credentials` the Settings page asks "New account?", then `createAccount` calls the `passphrase` edge function (creates the user already confirmed, so no mail goes to the fake address; only accepts hex ids) and signs in. A 409 there means it already exists, which is fine.
+  - The Settings page shows an account code (`XXXX-XXXX`, from the email) so you can see two devices are on the same account. "Suggest one" makes 5 random words. Minimum 12 characters. There's no reset.
   - Local-first: the app works signed out, and anything made before signing in is uploaded.
   - Signing into a different account clears the other account's local data.
 
@@ -82,14 +94,14 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
     - Pushes through PostgREST upsert (`on_conflict=user_id,kind,id`, `Prefer: resolution=merge-duplicates`).
     - Pulls by `synced_at` with a 10 s overlap.
     - Works in pages of 500, and refreshes the token 60 s before it expires.
-  - **`js/config.js`:** the Supabase URL and publishable key (`sb_publishable_…`, public by design). The Account page can set another server per device for testing.
+  - **`js/config.js`:** the Supabase URL and publishable key (`sb_publishable_…`, public by design). The Settings page can set another server per device for testing.
   - **`js/passphrase.js`:** passphrase → credentials, with a pure-JS PBKDF2 fallback (same bytes) because `crypto.subtle` doesn't exist on the plain-http LAN dev build. Also `accountCode` and `suggest`.
   - **Pure logic:** `js/dates.js`, `js/srs.js` and `js/focus.js`, tested in `test/logic.test.js`.
   - **`js/platform.js`:** the boundary to native code (blocker, notify, Accessibility on macOS and Android, updater, Android system bars, tray/heartbeat), with browser stand-ins.
   - **`js/update.js`:** the update check and the full-screen update prompt.
   - **`js/main.js`:** the app shell and the rest of the wiring.
     - The shell has a fixed sidebar (command menu) at ≥900 px. Below that there's a topbar plus the **dock**: a round button in the bottom-right corner opens the menu as a revolver wheel tucked into that corner (`p3kit/revolver.js`, pin at 225°, tap a chamber to open its page). Chambers use `ROUTES[].short` labels.
-    - Hash routing covers `#/today`, `#/calendar?month=&day=`, `#/exams`, `#/cards?deck=&study=1`, `#/focus?plan=`, `#/summary?range=&at=`, `#/blocking`, `#/subjects` and `#/account`.
+    - Hash routing covers `#/today`, `#/calendar?month=&day=`, `#/exams`, `#/cards?deck=&study=1`, `#/focus?plan=`, `#/summary?range=&at=`, `#/blocking`, `#/subjects` and `#/settings` (`#/account` is an alias).
     - It also runs the focus clock, shows the blocked-attempt screen, and schedules sync: debounced 2.5 s, every 60 s, and on online/visibility events.
   - **`js/views/*.js`:** one file per page. Each re-renders the whole page from the store. `study.js` is the review screen, used by `cards.js`. A view can export `busy()` to hold back remote re-renders (see Review), and call `ctx.settle()` when it's done.
 - **`app/vendor/motion.js`:** Motion 14.14.0 (motion.dev, Framer Motion's vanilla build; MIT, licence next to it), bundled by `npm run vendor:motion` (`scripts/vendor-motion.mjs`, esbuild) down to `animate`, `motionValue` and `spring`. Committed, because Tauri embeds `app/` as it is and can't resolve npm imports. To upgrade, bump `motion` in `package.json` (exact version, at least two weeks old) and re-run the script.
@@ -100,6 +112,7 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - `fonts.css` + `fonts/`: Saira Variable (wdth axis) and Silkscreen woff2 files bundled from fontsource, so the desktop app needs no network. OFL licences are next to them.
   - `revolver.js`: a vanilla port of the kit's `Revolver` with the same coast/settle/spring physics (no framer-motion); used for the phone menu.
   - `p3.js`: a vanilla port of the React-only parts: motion preference (`p3-motion` in localStorage), `abyss()` + `fizz()`, `screenTransition()`, `shatter()`, `dayHud()`, `gauge()`, `keys()` and `roving()` (the light-bar cursor).
+- **`app/simple/`:** the Simple design. `wipe.js` (the page-change wipe), `simple.css` (loaded after `styles.css`, only active under `data-design="simple"`), `fonts.css` + `fonts/`: Nunito Variable (weight axis) from `@fontsource-variable/nunito` 5.3.1, OFL licence next to it. The browser only downloads the font when Simple is on.
 - **`src-tauri/`:**
   - `blocker.rs`: a native thread that polls the foreground window every 400 ms. On Windows it reads browser address bars with UI Automation. It emits `blocked-attempt` and is configured with `blocker_sync`.
   - `rules.rs`: the match rules and the never-block list ("akechi"/"akechidev").
@@ -152,7 +165,8 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 ## Rules and preferences
 
 - **Dev server:** start it with exactly `npm run dev -- --host`, not `npx vite`.
-- **Look: the P3 Kit** (Persona 3 style, from `tisdanidev/persona-uis`). Follow its rules (the `persona3-ui-architect` skill and the kit's `DESIGN.md`):
+- **Two designs.** Simple is the default; Persona stays as the alternative in Settings. Every UI change has to look right in both. Write the Persona styles in `styles.css`, then check whether `simple/simple.css` needs a matching rule: anything with a cut corner (`clip-path`), a skew, italic or wide type, an outlined title or a glow does. Simple's own rules are listed at the top of `simple.css`.
+- **Look (Persona design): the P3 Kit** (Persona 3 style, from `tisdanidev/persona-uis`). Follow its rules (the `persona3-ui-architect` skill and the kit's `DESIGN.md`):
   - `var(--p3-*)` colours only; a new colour becomes a token in all three themes (`sees`, `portable`, `darkhour`). Subject colours are user data and the only exception.
   - Radius 0, one cut corner per panel, skew `--p3-skew`. Black text only on `--p3-hi`.
   - The skewed highlight is the only selection state (menu cursor, selected week tile, selected calendar day).
@@ -189,6 +203,8 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 9. **`7d208d1`: flashcard folders.** A `folders` kind, a Folder field on decks, and Folders | Subjects tabs that group the deck list. Verified with no sideways scroll at 320–1440 px. Released in v0.1.3.
 10. **`20485ab`: three-pile review and Practise** (v0.1.3): the review screen in `views/study.js` with swipe/keys/buttons, Undo, Motion animations, and Practise for decks with nothing due. Verified with the Playwright MCP: every swipe case (including flicks via dispatched pointer events), keys, Undo, practice leaving schedules untouched, no sideways scroll at 320–1440 px in all three themes, no console errors. Not tried on a real touch device yet. Released as **v0.1.3** together with folders (built on this PC, uploaded with `gh release create`): the installer's signature key ID matches the updater pubkey, the APK certificate matches v0.1.2's, and both `releases/latest/download/*.json` show 0.1.3. Afterwards the build caches were cleared (`cargo clean`, Android build outputs, the old `release/` folder), so the next build starts cold (~8 min for Windows).
 
+11. **Keyboard card entry, Settings and the Simple design** (not released yet): Tab/Ctrl+Enter shortcuts on Add a card; Account renamed Settings; Settings › Appearance › Design switches between Persona and Simple; Simple's screen wipe between pages; an unslop polish pass on Simple (accent only on actions and the open page, weights 800/700/600, sentence case, keycaps, 4px grid, Nunito digits sized so they don't wrap at 320 px). Checked with the Playwright MCP: every page in both designs at 320–1440 px with no sideways scroll, plus the phone tab bar and More sheet, Settings, and the review screen. Not tried on a real phone or in the Tauri builds yet.
+
 **Not done yet:**
 
 - **Sync in the native builds:** the Tauri desktop and Android builds haven't signed in yet. Both load from `http://tauri.localhost`, Supabase allows any origin, and the Android manifest has INTERNET. Installed 0.1.0 copies should get it through the auto-updater.
@@ -221,6 +237,8 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 - **Bash heredocs.** One that contained `rm` was blocked by the safety check, and a long JS heredoc failed with an unmatched-quote error. Write files with the Write tool instead.
 - **`h()` and read-only properties.** `h()` assigns any prop that exists on the element (`el[k] = v`), so `dataset: {...}` throws in a module (it's read-only). Use `'data-x': value` attributes instead.
 - **`gh release create --target`** needs a full commit hash or a branch name; a short hash fails with "target_commitish is invalid". Checking `releases/latest/download/*` straight after uploading can cache a 404 or the old version for a few minutes; add `?t=<now>` to see the real state.
+- **Iframe overflow checks.** Changing only the hash of an iframe's `src` doesn't fire `onload`, so a loop over pages hangs. Add a changing query string (`/?w=320&p=today#/today`). With that, one design at 6 widths × 11 pages runs in well under 120 s.
+- **Vite reloads mid-test.** Editing a file under `app/` makes Vite reload the page, which kills a running `browser_evaluate`. Finish editing before running long checks. A check over every page at every width takes more than 120 s, so the MCP moves it to the background; run one design per call.
 - **Testing swipes.** Playwright's `page.mouse` is too slow between moves to register a flick; dispatch `PointerEvent`s from `browser_evaluate` about 8 ms apart instead. Synthetic pointers log a harmless `setPointerCapture` NotFoundError (it's in a try now).
 - **Revolver taps on touch.** `revolver.js` calls `preventDefault()` on pointerdown. Without it, a tap that fires and closes the phone menu gets a follow-up mousedown on the now-inert wheel, and focus drops to `<body>` instead of the new page.
 - **Android resources.** XML comments can't contain `--`, so writing a token name like `--p3-abyss` in `colors.xml` breaks the APK build.

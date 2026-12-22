@@ -181,25 +181,54 @@ function studyButton(ctx, d, due, count) {
   return h('button', { disabled: !count, title: count ? 'Go through every card again. Schedules stay as they are.' : null, onclick: () => startStudy(ctx, d, true) }, 'Practise');
 }
 
+/**
+ * Keyboard-only card entry: Tab on Front jumps to Back; Tab on a filled-in Back adds
+ * the card and lands on the next card's Front. Ctrl/⌘+Enter adds from either field.
+ * Shift+Tab, and Tab on an empty Back, keep their normal behaviour.
+ */
+function addCardKeys(e) {
+  const t = e.target;
+  if (t.tagName !== 'TEXTAREA' || e.isComposing) return;
+  const form = e.currentTarget;
+  const front = form.elements.front;
+  const back = form.elements.back;
+  const filled = front.value.trim() && back.value.trim();
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    if (filled) form.requestSubmit();
+    else (front.value.trim() ? back : front).focus();
+  } else if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (t === front) {
+      e.preventDefault();
+      back.focus();
+    } else if (t === back && back.value.trim()) {
+      e.preventDefault();
+      if (filled) form.requestSubmit();
+      else front.focus();
+    }
+  }
+}
+
 function deckPage(ctx, deck) {
   const { store } = ctx;
   const now = ctx.now();
   const cards = store.all('cards').filter((c) => c.deckId === deck.id).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
   const due = dueCards(cards, now).length;
   const add = h(
-    'form.stack',
+    'form.stack.add-card',
     {
       onsubmit: (e) => {
         e.preventDefault();
         const f = formData(e.target);
         if (!f.front.trim() || !f.back.trim()) return;
-        store.put('cards', { deckId: deck.id, front: f.front.trim(), back: f.back.trim(), createdAt: now, ...newCard(now) });
-        e.target.reset();
-        e.target.querySelector('textarea').focus();
+        // put() re-renders the page synchronously, so refocus the new form's Front, not this one
+        store.put('cards', { deckId: deck.id, front: f.front.trim(), back: f.back.trim(), createdAt: ctx.now(), ...newCard(ctx.now()) });
+        document.querySelector('.add-card textarea[name=front]')?.focus();
       },
+      onkeydown: addCardKeys,
     },
     h('div.grid2', field('Front', h('textarea', { name: 'front', rows: 3, required: true, maxlength: 2000 })), field('Back', h('textarea', { name: 'back', rows: 3, required: true, maxlength: 4000 }))),
-    h('div.row.end', h('button.primary', { type: 'submit' }, 'Add card')),
+    h('div.row.end', h('p.meta.key-hint', h('kbd', 'Tab'), ' goes Front → Back → next card. ', h('kbd', 'Ctrl'), '+', h('kbd', 'Enter'), ' adds the card.'), h('button.primary', { type: 'submit' }, 'Add card')),
   );
   return h(
     'section.page',

@@ -102,10 +102,10 @@ export function getTheme() {
   return 'sees';
 }
 
-/** Applies a theme. With `animate`, the old colour shatters away (theme changes only). */
+/** Applies a theme. With `animate`, the old colour shatters away (theme changes only, Persona design only). */
 export function applyTheme(id, animate = false) {
   const root = document.documentElement;
-  if (animate && root.dataset.p3Theme !== id) shatter(getComputedStyle(root).getPropertyValue('--p3-abyss').trim());
+  if (animate && root.dataset.p3Theme !== id && getDesign() === 'p3') shatter(getComputedStyle(root).getPropertyValue('--p3-abyss').trim());
   root.dataset.p3Theme = id;
   try {
     localStorage.setItem(THEME_KEY, id);
@@ -115,6 +115,37 @@ export function applyTheme(id, animate = false) {
   const abyss = getComputedStyle(root).getPropertyValue('--p3-abyss').trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', abyss);
   systemBars(abyss);
+}
+
+// ---------- design: Simple (simple/simple.css, the default) or Persona (the P3 Kit), saved per device ----------
+// Simple is plain black and rounded. It restyles the same markup through
+// <html data-design="simple">; the colour theme picks its accent colour.
+
+export const DESIGNS = [
+  { id: 'simple', label: 'Simple' },
+  { id: 'p3', label: 'Persona' },
+];
+const DEFAULT_DESIGN = 'simple';
+const DESIGN_KEY = 'akechi.design';
+
+export function getDesign() {
+  try {
+    const d = localStorage.getItem(DESIGN_KEY);
+    if (DESIGNS.some((x) => x.id === d)) return d;
+  } catch {
+    /* storage unavailable */
+  }
+  return DEFAULT_DESIGN;
+}
+
+export function applyDesign(id) {
+  document.documentElement.dataset.design = id;
+  try {
+    localStorage.setItem(DESIGN_KEY, id);
+  } catch {
+    /* ignore */
+  }
+  applyTheme(getTheme()); // the page background (and the system bars) changes with the design
 }
 
 export const COLORS = ['#3b6fd8', '#d8573b', '#2f9e6a', '#9b59c9', '#d89b1f', '#1f9fb0', '#c9417f', '#6b7280'];

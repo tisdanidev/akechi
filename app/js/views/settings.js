@@ -1,6 +1,7 @@
-// Account: sign in or up to sync between devices; sync status.
+// Settings: the account (sign in to sync between devices, sync status) and
+// appearance (design, colour, motion).
 
-import { h, header, field, formData, toast, dialog, confirmBox, choice, THEMES, getTheme, applyTheme } from '../ui.js';
+import { h, header, field, formData, toast, dialog, confirmBox, choice, THEMES, getTheme, applyTheme, DESIGNS, getDesign, applyDesign } from '../ui.js';
 import { normalize, suggest, accountCode, MIN_LENGTH } from '../passphrase.js';
 import { getMotionPref, setMotionPref } from '../../p3kit/p3.js';
 
@@ -15,7 +16,7 @@ export function render(ctx) {
   const code = info.user && accountCode(info.user.email);
   return h(
     'section.page',
-    header('Account', info.user ? (code ? `Signed in · account ${code}` : `Signed in as ${info.user.email}`) : 'Sign in to sync between your phone and computer.'),
+    header('Settings', info.user ? (code ? `Signed in · account ${code}` : `Signed in as ${info.user.email}`) : 'Sign in to sync between your phone and computer.'),
     info.user ? signedIn(ctx, info) : signIn(ctx),
     appearance(ctx),
     server(ctx),
@@ -115,7 +116,7 @@ function signedIn(ctx, info) {
   const status = info.state === 'syncing' ? 'Syncing…' : info.state === 'error' ? `Couldn’t sync: ${info.error}` : when ? `Synced at ${when}` : 'Not synced yet';
   return h(
     'div.card',
-    h('h2', 'Sync'),
+    h('h2', 'Account'),
     h('p', { class: info.state === 'error' ? 'error' : 'muted' }, status, info.pending ? ` · ${info.pending} changes waiting` : ''),
     h(
       'div.row.wrap',
@@ -141,13 +142,27 @@ function signedIn(ctx, info) {
   );
 }
 
-/** Theme and motion: saved on this device only. */
+const ACCENTS = { sees: 'Blue', portable: 'Pink', darkhour: 'Green' };
+
+/** Design, colour and motion: saved on this device only. */
 function appearance(ctx) {
+  const simple = getDesign() === 'simple';
   return h(
     'div.card',
     h('h2', 'Appearance'),
     h('p.muted', 'Saved on this device.'),
-    h('div.setting', h('span.label', 'Colour'), choice('Colour', THEMES, getTheme(), (id) => (applyTheme(id, true), ctx.refresh()))),
+    h(
+      'div.setting',
+      h('span.label', 'Design'),
+      choice('Design', DESIGNS, getDesign(), (id) => (applyDesign(id), ctx.refresh())),
+      h('p.hint', simple ? 'Simple: plain black, rounded and quiet.' : 'Persona: deep water, sharp corners and animated menus.'),
+    ),
+    h(
+      'div.setting',
+      h('span.label', simple ? 'Accent colour' : 'Colour'),
+      // Simple uses each theme only for its accent, so it names the colour instead
+      choice('Colour', simple ? THEMES.map((t) => ({ ...t, label: ACCENTS[t.id] })) : THEMES, getTheme(), (id) => (applyTheme(id, true), ctx.refresh())),
+    ),
     h(
       'div.setting',
       h('span.label', 'Motion'),

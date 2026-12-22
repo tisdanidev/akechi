@@ -263,7 +263,13 @@ p {
   min-width: 0;
   overflow: hidden;
 }
-.nav .p3-cmd__btn > span:first-child {
+/* the page icons and the tab bar + page sheet belong to the Simple design (simple/simple.css) */
+.nav .ico,
+.tabbar,
+.dock-sheet {
+  display: none;
+}
+.nav .p3-cmd__btn > .nav-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -446,6 +452,26 @@ p {
 }
 .row .left {
   margin-right: auto;
+}
+/* keyboard shortcut hint on the Add a card form: only where there's a keyboard to use */
+.key-hint {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--p3-t-sm);
+}
+.key-hint kbd {
+  font-family: var(--p3-pixel);
+  font-size: var(--p3-t-px);
+  color: var(--p3-ink);
+  background: var(--p3-ice);
+  padding: 2px 5px 1px;
+}
+@media (hover: none), (pointer: coarse) {
+  .key-hint {
+    display: none;
+  }
 }
 .grow {
   flex: 1;
