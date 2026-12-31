@@ -13,7 +13,7 @@ Akechi is a study and life tracker for students, "almost like in Persona". Its d
 - **Focus sessions:** they block distracting apps and sites until the timer ends.
 - **Accounts:** sync data between devices.
 
-It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.5**. The feature list comes from `app spec.txt`.
+It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.6**. The feature list comes from `app spec.txt`.
 
 **Togami origin.** The blocker, the auto-updater and the Android app are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed; `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
 
@@ -225,7 +225,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 
 12. **`32bb39c`: study planner and the revolver in Simple** (v0.1.5): the Planner page after Exams, the "Study today" card on Today, and Simple's phone tab bar replaced by the revolver wheel. Tested with the Playwright MCP: the planner test in `logic.test.js`; creating a series, adding an exam from it, priorities, "Add all" on Today; tapping a chamber; no sideways scroll on all 10 pages at 320–1440 px in both designs; no console errors. Not tried on a real phone yet. Released as **v0.1.5** (built on this PC, uploaded with `gh release create`): the installer's signature key ID matches the updater pubkey, the APK certificate matches v0.1.4's, and both `releases/latest/download/*.json` show 0.1.5.
 
-13. **Inline card editor and Check for updates** (not released yet): the deck page's Add a card form and Edit dialog are replaced by the Quizlet-style editor; Settings gets an Updates card. Tested with the Playwright MCP: adding by Tab, Shift+Tab back through cards, in-place saves without a re-render, Ctrl+Enter inserting under a card, the blank card returning to the end, delete; the update check's latest/new paths with a stubbed updater; no sideways scroll on the deck page and Settings at 320–1440 px in both designs; no console errors.
+13. **`8c16736`: inline card editor and Check for updates** (v0.1.6): the deck page's Add a card form and Edit dialog are replaced by the Quizlet-style editor; Settings gets an Updates card. Tested with the Playwright MCP: adding by Tab, Shift+Tab back through cards, in-place saves without a re-render, Ctrl+Enter inserting under a card, the blank card returning to the end, delete; the update check's latest/new paths with a stubbed updater; no sideways scroll on the deck page and Settings at 320–1440 px in both designs; no console errors. Released as **v0.1.6** (built on this PC, uploaded with `gh release create`): the installer's signature key ID matches the updater pubkey, the APK certificate matches v0.1.5's, and both `releases/latest/download/*.json` show 0.1.6.
 
 **Not done yet:**
 
