@@ -14,7 +14,7 @@ Akechi is a study and life tracker for students, "almost like in Persona". Its d
 - **Accounts:** sync data between devices.
 - **Pet:** a desktop pet from Togami, using the same pet packs.
 
-It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.6**. The feature list comes from `app spec.txt`.
+It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.7**. The feature list comes from `app spec.txt`.
 
 **Togami origin.** The blocker, the auto-updater, the Android app and the pet are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, `pet.rs`, `app/js/pet.js`, `app/pet.html`, `blank_pet/` and `scripts/check-pack.mjs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed (the pet also lost Togami's AI chat parts); `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
 
