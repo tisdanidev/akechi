@@ -4,11 +4,14 @@
 import { h, header, field, formData, toast, dialog, confirmBox, choice, THEMES, getTheme, applyTheme, DESIGNS, getDesign, applyDesign } from '../ui.js';
 import { normalize, suggest, accountCode, MIN_LENGTH } from '../passphrase.js';
 import { getMotionPref, setMotionPref } from '../../p3kit/p3.js';
+import { checkNow } from '../update.js';
+import { updater } from '../platform.js';
 
 let busy = false;
 let error = '';
 let shown = false; // passphrase visible
 let draft = ''; // keeps the field's text across re-renders
+let updateCheck = { state: 'idle', text: '' }; // Check for updates: idle | checking | done
 
 export function render(ctx) {
   const { sync } = ctx;
@@ -19,6 +22,7 @@ export function render(ctx) {
     header('Settings', info.user ? (code ? `Signed in · account ${code}` : `Signed in as ${info.user.email}`) : 'Sign in to sync between your phone and computer.'),
     info.user ? signedIn(ctx, info) : signIn(ctx),
     appearance(ctx),
+    updates(ctx),
     server(ctx),
   );
 }
@@ -169,6 +173,43 @@ function appearance(ctx) {
       choice('Motion', [{ id: 'system', label: 'Follow system' }, { id: 'always', label: 'Always animate' }, { id: 'reduce', label: 'Reduce' }], getMotionPref(), (id) => (setMotionPref(id), ctx.refresh())),
     ),
     h('p.hint', 'Windows turns animations off when Settings › Accessibility › Animation effects is off. Pick “Always animate” to keep them.'),
+  );
+}
+
+/** Check for updates by hand. A newer version opens the same full-screen prompt as on start. */
+function updates(ctx) {
+  const checking = updateCheck.state === 'checking';
+  return h(
+    'div.card',
+    h('h2', 'Updates'),
+    h('p.muted', updater.available ? 'Akechi checks each time it starts. You can also check now.' : 'Updates come with the desktop and Android apps. The browser version is always the latest.'),
+    h(
+      'div.row',
+      h(
+        'button',
+        {
+          type: 'button',
+          disabled: checking || !updater.available,
+          onclick: async () => {
+            updateCheck = { state: 'checking', text: '' };
+            ctx.refresh();
+            const r = await checkNow();
+            const text =
+              r.status === 'latest'
+                ? `You have the latest version${r.version ? ` (${r.version})` : ''}.`
+                : r.status === 'new'
+                  ? `Akechi ${r.version} is out.`
+                  : r.status === 'error'
+                    ? 'Couldn’t reach GitHub. Check your connection and try again.'
+                    : '';
+            updateCheck = { state: 'done', text };
+            ctx.refresh();
+          },
+        },
+        checking ? 'Checking…' : 'Check for updates',
+      ),
+      updateCheck.text && h('p.hint.grow', { role: 'status' }, updateCheck.text),
+    ),
   );
 }
 

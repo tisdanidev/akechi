@@ -83,6 +83,15 @@ const ctx = {
     else location.hash = hash;
   },
   refresh: () => render(),
+  /** Run fn (store writes) without re-rendering the page: for edits made in place, where the page already shows them. */
+  quietly(fn) {
+    quiet++;
+    try {
+      return fn();
+    } finally {
+      quiet--;
+    }
+  },
   /** A view that held back remote changes (its busy() said so) calls this once it's done. */
   settle() {
     if (!deferred) return;
@@ -191,6 +200,7 @@ function renderNav(current) {
 }
 
 let deferred = false;
+let quiet = 0; // > 0 while ctx.quietly() runs
 let shown = null; // the top-level page on screen
 let enterTimer = 0;
 
@@ -229,8 +239,25 @@ function render(entering = false) {
   renderNav(r);
   const y = main.scrollTop;
   const sameView = main.dataset.view === r.path + '?' + params;
+  // a field with a data-key keeps focus and caret across a re-render of the same page
+  const a = document.activeElement;
+  const key = sameView && a && main.contains(a) ? a.getAttribute('data-key') : null;
+  const sel = key && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
   const page = r.view.render(ctx);
   main.replaceChildren(page);
+  if (key) {
+    const b = page.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    if (b) {
+      b.focus({ preventScroll: true });
+      if (sel && 'setSelectionRange' in b) {
+        try {
+          b.setSelectionRange(...sel);
+        } catch {
+          // not a text field
+        }
+      }
+    }
+  }
   main.dataset.view = r.path + '?' + params;
   shown = r.path;
   if (sameView) main.scrollTop = y;
@@ -253,6 +280,7 @@ function render(entering = false) {
  * or a card being swiped (the view's busy() says so; it calls ctx.settle() after).
  */
 function renderSoon(source) {
+  if (quiet && source === 'local') return;
   const a = document.activeElement;
   const typing = a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
   if (source === 'remote' && (typing || route().r.view.busy?.())) {

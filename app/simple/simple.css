@@ -690,6 +690,25 @@
   --bg: transparent;
   color: var(--p3-hi);
 }
+:root[data-design='simple'] .edit-card {
+  border-radius: var(--r);
+  background: var(--s-raised-2);
+  box-shadow: none;
+}
+:root[data-design='simple'] .edit-card:focus-within {
+  box-shadow: inset 0 0 0 2px var(--p3-line);
+}
+:root[data-design='simple'] .edit-card.draft {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--p3-line-soft);
+}
+:root[data-design='simple'] .edit-card.draft:focus-within {
+  box-shadow: inset 0 0 0 2px var(--p3-line);
+}
+:root[data-design='simple'] .edit-card__n {
+  font-family: var(--p3-font);
+  font-weight: 700;
+}
 :root[data-design='simple'] .group-swatch {
   width: 10px;
   height: 10px;

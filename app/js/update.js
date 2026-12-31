@@ -32,6 +32,24 @@ export async function checkOnStart() {
   if (info) show();
 }
 
+/**
+ * Settings › Check for updates. Shows the prompt when a newer version is out (even after
+ * "Not now"). Resolves to { status: 'new' | 'latest' | 'unavailable' | 'error', version, error }.
+ */
+export async function checkNow() {
+  if (!updater.available) return { status: 'unavailable' };
+  try {
+    current = await updater.version();
+    info = await updater.check();
+  } catch (err) {
+    return { status: 'error', version: current, error: String(err) };
+  }
+  if (!info) return { status: 'latest', version: current };
+  if (state === 'error') state = 'idle';
+  show();
+  return { status: 'new', version: info.version };
+}
+
 /** Browser build: shows the prompt with a pretend update, to try the screen. */
 export function preview() {
   info = { version: '9.9.9', notes: 'A preview of the update screen.' };
