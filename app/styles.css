@@ -2035,3 +2035,34 @@ details.card[open] summary {
   color: var(--ok);
   font-weight: 700;
 }
+
+/* ---------- pet (from Togami; the browser build and Android show it in a frame) ----------
+   The pack brings its whole look, so the frame is just a transparent window
+   in the corner. On phones it sits above the dock button, and the open wheel
+   (z-index 44+) covers it. */
+.pet-frame {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--dock-clear, 0px) + env(safe-area-inset-bottom, 0px));
+  z-index: 42;
+  width: 560px;
+  height: 340px;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  color-scheme: normal;
+  transform-origin: 100% 100%;
+}
+@media (max-width: 899px) {
+  .pet-frame {
+    --dock-clear: 112px;
+  }
+}
+/* Android: tap targets over the pet (the frame itself never takes touches) */
+.pet-taps > div {
+  position: fixed;
+  z-index: 43;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}

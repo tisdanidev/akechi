@@ -1,4 +1,4 @@
-// Akechi's UI: navigation, routing, the focus clock, blocking and syncing.
+// Akechi's UI: navigation, routing, the focus clock, blocking, syncing and the pet.
 // Views live in ./views; each renders the whole page from the store.
 
 import { createStore } from './store.js';
@@ -7,9 +7,9 @@ import { h, confirmBox, toast, applyDesign, getDesign } from './ui.js';
 import { abyss, screenTransition, roving, keys, reduceMotion } from '../p3kit/p3.js';
 import { revolver } from '../p3kit/revolver.js';
 import { wipe } from '../simple/wipe.js';
-import { clock } from './dates.js';
+import { clock, dayKey } from './dates.js';
 import * as F from './focus.js';
-import { blocker, notify, background, isNative } from './platform.js';
+import { blocker, notify, background, isNative, pet } from './platform.js';
 import * as today from './views/today.js';
 import * as calendar from './views/calendar.js';
 import * as exams from './views/exams.js';
@@ -101,6 +101,7 @@ const ctx = {
   startFocus,
   endFocus: () => endFocus(false),
   simulateBlock: (t) => blocker.simulate(t, t.includes('.') ? 'site' : 'app'),
+  pet: null, // set in the pet section below
 };
 
 // ---------- shell (P3 Kit: abyss, command menu, screen transitions) ----------
@@ -315,9 +316,11 @@ function syncBlocker() {
 }
 
 function startFocus(opts) {
-  store.local('focus', F.start(opts, now()));
+  const f = F.start(opts, now());
+  store.local('focus', f);
   syncBlocker();
   notify('Focus started', 'Distracting apps and sites are blocked until the timer ends.');
+  petSay('workStart', { intention: f.topic || store.get('subjects', f.subjectId)?.name || null, min: f.minutes });
 }
 
 function endFocus(finished) {
@@ -337,9 +340,11 @@ function endFocus(finished) {
     notify('Focus finished', session ? `${session.minutes} minutes studied.` : 'Nice work.');
     toast('Focus session finished', 'Done');
   }
+  petSay(finished ? 'sessionEnd' : 'quit');
 }
 
 function tick() {
+  sendPetState();
   const f = store.local('focus');
   if (!f) return;
   if (F.isOver(f, now())) return endFocus(true);
@@ -357,6 +362,7 @@ blocker.onAttempt((a) => {
   const f = store.local('focus');
   if (!f) return;
   if (a.stage === 'warn' || !a.warned) store.local('focus', { ...f, attempts: (f.attempts || 0) + 1 });
+  petSay(a.stage === 'warn' ? 'blockWarn' : 'block', { target: a.target });
   if (a.stage === 'warn') return toast(`${a.target} is blocked. Close the tab.`, 'Blocked');
   overlay?.remove();
   overlay = h(
@@ -368,10 +374,179 @@ blocker.onAttempt((a) => {
   overlay.querySelector('button').focus();
 });
 
+// ---------- pet (from Togami) ----------
+
+// The pet engine is pet.html + js/pet.js. This side tells it what happens
+// (moments from Togami's list; Akechi sends hello, workStart, sessionEnd,
+// quit, blockWarn, block, update, idle, late and poke) and what to show (the
+// timer badge, and today's planned blocks under Start focus). Whether it's
+// shown is saved per device, and so is the installed pack.
+const PET_ON = 'akechi.pet.on';
+let petName = null; // the installed pack's name
+let petBusy = ''; // an import in progress
+let lastPetState = '';
+let lastNudge = Date.now();
+let lastLate = 0;
+
+function petOn() {
+  try {
+    return localStorage.getItem(PET_ON) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function savePetOn(on) {
+  try {
+    localStorage.setItem(PET_ON, on ? '1' : '0');
+  } catch {}
+}
+
+function setPetOn(on) {
+  savePetOn(on);
+  if (on && petName) showPet();
+  else pet.hide();
+  if (route().r.path === 'settings') render();
+}
+
+/** Tell the pet about a moment, if it is on. */
+function petSay(moment, vars = {}) {
+  if (petOn() && petName) pet.say(moment, vars);
+}
+
+function showPet() {
+  lastPetState = '';
+  pet.show().catch((err) => {
+    savePetOn(false);
+    toast(`The pet couldn’t open: ${err}`, 'Pet');
+    if (route().r.path === 'settings') render();
+  });
+}
+
+/** Start focus from the pet's menu: today's planned blocks that aren't done, then a quick session. */
+function petProfiles() {
+  const today = dayKey(now());
+  const sessions = store.all('sessions');
+  const minutes = store.settings().focusMinutes;
+  const plans = store
+    .all('plans')
+    .filter((p) => p.date === today && !p.done)
+    .slice(0, 4)
+    .map((p) => {
+      const left = Math.max(5, Number(p.minutes || 0) - F.planProgress(p, sessions));
+      const subject = store.get('subjects', p.subjectId)?.name;
+      return { id: p.id, name: p.topic || subject || 'Study', label: [p.topic && subject, `${left} min`].filter(Boolean).join(' · '), plan: p, minutes: left };
+    });
+  return [...plans, { id: 'quick', name: 'Quick focus', label: `${minutes} min`, minutes }];
+}
+
+/** What the pet shows: what to start, or the running timer (its badge). Sent when it changes. */
+function sendPetState() {
+  if (!petOn() || !petName) return;
+  const f = store.local('focus');
+  const s = {
+    locked: false,
+    lockoutMs: 0,
+    profiles: petProfiles().map(({ id, name, label }) => ({ id, name, label })),
+    session: f ? { kind: 'focus', pause: null, held: false, remaining: Math.ceil(F.remainingSec(f, now())) * 1000 } : null,
+  };
+  const key = JSON.stringify(s);
+  if (key === lastPetState) return;
+  lastPetState = key;
+  pet.state(s);
+}
+
+pet.onAct(({ act, id }) => {
+  if (act === 'ready') {
+    lastPetState = ''; // the pet (re)loaded: send it the state again
+    return sendPetState();
+  }
+  if (act === 'hold') {
+    // the timer badge: Akechi has no pause, so it opens the running session
+    background.show();
+    return ctx.go('#/focus');
+  }
+  if (act === 'start') {
+    if (store.local('focus')) return;
+    const p = petProfiles().find((x) => x.id === id);
+    if (!p) return;
+    startFocus({ subjectId: p.plan?.subjectId || null, topic: p.plan?.topic || '', planId: p.plan?.id ?? null, minutes: p.minutes });
+    return ctx.go('#/focus');
+  }
+  if (act === 'hide') setPetOn(false);
+});
+
+function togglePetFromTray() {
+  if (!petName) {
+    background.show();
+    return ctx.go('#/settings');
+  }
+  setPetOn(!petOn());
+}
+
+ctx.pet = {
+  name: () => petName,
+  on: petOn,
+  setOn: setPetOn,
+  busy: () => petBusy,
+  async import(file) {
+    petBusy = 'Importing…';
+    render();
+    try {
+      petName = await pet.import(file);
+      petBusy = '';
+      pet.reload();
+      savePetOn(true);
+      showPet();
+      toast(pet.inPage ? `${petName} is here.` : `${petName} is on your desktop.`, 'Pet');
+    } catch (err) {
+      petBusy = '';
+      toast(String(err), 'Pet');
+    }
+    render();
+  },
+  async remove() {
+    try {
+      await pet.remove();
+    } catch (err) {
+      return toast(String(err), 'Pet');
+    }
+    pet.hide();
+    pet.reload();
+    petName = null;
+    savePetOn(false);
+    toast('Pet removed.', 'Pet');
+    render();
+  },
+};
+
+pet.packName().then((name) => {
+  petName = name;
+  if (name && petOn()) showPet();
+  if (route().r.path === 'settings') render();
+});
+
+// now and then, while no session runs, the pet speaks up
+setInterval(() => {
+  if (!petOn() || !petName || store.local('focus')) return;
+  const hour = new Date().getHours();
+  if (hour < 5 && Date.now() - lastLate > 90 * 60_000) {
+    lastLate = lastNudge = Date.now();
+    petSay('late');
+  } else if (Date.now() - lastNudge > 30 * 60_000) {
+    lastNudge = Date.now();
+    petSay('idle');
+  }
+}, 60_000);
+
+// a newer version is out (update.js): the pet mentions it
+addEventListener('akechi:update', (e) => petSay('update', { version: e.detail }));
+
 // ---------- boot ----------
 
 store.subscribe((source) => {
   syncBlocker();
+  sendPetState();
   renderSoon(source);
   if (source === 'local') scheduleSync();
 });
@@ -400,6 +575,7 @@ const guardedTick = () => {
 setInterval(guardedTick, 1000);
 background.onHeartbeat(guardedTick);
 background.onTray(async (act) => {
+  if (act === 'pet') return togglePetFromTray();
   if (act !== 'quit') return;
   if (store.local('focus') && !(await confirmBox('Quit Akechi?', 'A focus session is running. Quitting ends it early and stops blocking.', 'Quit', true))) return;
   endFocus(false);

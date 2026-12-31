@@ -12,3 +12,6 @@ keystore.properties
 # local release files
 release/
 .playwright-mcp/
+
+# pet packs for trying the pet in the browser build (game art never goes in the repo)
+packs/

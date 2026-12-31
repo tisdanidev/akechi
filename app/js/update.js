@@ -58,6 +58,8 @@ export function preview() {
 }
 
 function show() {
+  // the pet (main.js) mentions it
+  if (info) dispatchEvent(new CustomEvent('akechi:update', { detail: info.version }));
   if (!screen) {
     screen = h('dialog.update-screen', { 'aria-labelledby': 'update-title' });
     // Esc means "Not now", except while installing

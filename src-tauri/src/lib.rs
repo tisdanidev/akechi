@@ -2,7 +2,8 @@
 // can't do: watching the app in front to block apps and sites during focus
 // sessions (blocker.rs, ported from Togami), notifications, updating itself
 // from GitHub releases (system.rs), and running in the background with a tray
-// (menu bar) icon so blocking keeps going when the window is closed.
+// (menu bar) icon so blocking keeps going when the window is closed, and the
+// desktop pet from Togami: a character from an imported pet pack (pet.rs).
 //
 // Desktop (Windows, macOS) starts from main.rs; Android starts here through
 // mobile_entry_point, and its system calls go through the Kotlin plugin in
@@ -16,6 +17,7 @@ mod android;
 mod blocker;
 #[cfg(target_os = "macos")]
 mod macos;
+mod pet;
 mod rules;
 mod system;
 #[cfg(desktop)]
@@ -36,10 +38,14 @@ pub fn run() {
         .manage(blocker::Shared::default())
         .manage(blocker::LastSeen::default())
         .manage(system::PendingUpdate::default())
+        .manage(pet::Hit::default())
         .setup(|app| {
             blocker::start(app.handle().clone());
             #[cfg(desktop)]
-            tray::setup(app.handle())?;
+            {
+                pet::start(app.handle().clone());
+                tray::setup(app.handle())?;
+            }
             #[cfg(mobile)]
             system::heartbeat(app.handle().clone());
             Ok(())
@@ -60,6 +66,13 @@ pub fn run() {
         system::access_request,
         system::show_main,
         system::app_exit,
+        pet::pet_has_pack,
+        pet::pet_pack,
+        pet::pet_import,
+        pet::pet_remove,
+        pet::pet_show,
+        pet::pet_hide,
+        pet::pet_hit,
     ]);
     let app = builder.build(tauri::generate_context!()).expect("Akechi failed to start");
     app.run(|_app, _event| {

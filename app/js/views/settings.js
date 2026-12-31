@@ -1,11 +1,11 @@
-// Settings: the account (sign in to sync between devices, sync status) and
-// appearance (design, colour, motion).
+// Settings: the account (sign in to sync between devices, sync status),
+// appearance (design, colour, motion), the pet (a Togami pet pack) and updates.
 
 import { h, header, field, formData, toast, dialog, confirmBox, choice, THEMES, getTheme, applyTheme, DESIGNS, getDesign, applyDesign } from '../ui.js';
 import { normalize, suggest, accountCode, MIN_LENGTH } from '../passphrase.js';
 import { getMotionPref, setMotionPref } from '../../p3kit/p3.js';
 import { checkNow } from '../update.js';
-import { updater } from '../platform.js';
+import { updater, pet, isAndroid } from '../platform.js';
 
 let busy = false;
 let error = '';
@@ -22,6 +22,7 @@ export function render(ctx) {
     header('Settings', info.user ? (code ? `Signed in · account ${code}` : `Signed in as ${info.user.email}`) : 'Sign in to sync between your phone and computer.'),
     info.user ? signedIn(ctx, info) : signIn(ctx),
     appearance(ctx),
+    petCard(ctx),
     updates(ctx),
     server(ctx),
   );
@@ -173,6 +174,33 @@ function appearance(ctx) {
       choice('Motion', [{ id: 'system', label: 'Follow system' }, { id: 'always', label: 'Always animate' }, { id: 'reduce', label: 'Reduce' }], getMotionPref(), (id) => (setMotionPref(id), ctx.refresh())),
     ),
     h('p.hint', 'Windows turns animations off when Settings › Accessibility › Animation effects is off. Pick “Always animate” to keep them.'),
+  );
+}
+
+/** The pet: import a Togami pet pack (.zip), show or hide it, remove it. Per device. */
+function petCard(ctx) {
+  const p = ctx.pet;
+  const name = p.name();
+  const where = pet.inPage ? 'in the corner of Akechi' : 'on your desktop';
+  const file = h('input', { type: 'file', accept: '.zip,application/zip', hidden: true, onchange: (e) => e.target.files[0] && p.import(e.target.files[0]) });
+  return h(
+    'div.card',
+    h('h2', pet.inPage ? 'Pet' : 'Desktop pet'),
+    name
+      ? h(
+          'div.setting',
+          h('span.label', `Show ${name}`),
+          choice(`Show ${name}`, [{ id: 'on', label: 'On' }, { id: 'off', label: 'Off' }], p.on() ? 'on' : 'off', (id) => p.setOn(id === 'on')),
+          h('p.hint', `Sits ${where} and reacts to your focus sessions. ${isAndroid ? 'Tap to poke, press and hold for options.' : pet.inPage ? 'Click to poke, right-click for options.' : 'Drag to move, right-click for options.'}`),
+        )
+      : h('p.muted', pet.canImport ? `Import a pet pack (a .zip with pet.json, its style and its frames) to get a character ${where} that reacts to your focus sessions. Packs made for Togami work as they are.` : 'Browser version: put an unzipped pet pack in the packs/current folder of the project and reload.'),
+    pet.canImport &&
+      h(
+        'div.row.wrap',
+        h('button', { type: 'button', disabled: Boolean(p.busy()), onclick: () => file.click() }, p.busy() || (name ? 'Replace pet pack' : 'Import pet pack')),
+        name && h('button', { type: 'button', onclick: async () => (await confirmBox(`Remove ${name}?`, 'The pet pack is deleted from this device. You can import it again later.', 'Remove', true)) && p.remove() }, 'Remove pet'),
+        file,
+      ),
   );
 }
 

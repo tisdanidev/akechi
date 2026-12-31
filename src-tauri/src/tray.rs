@@ -1,7 +1,8 @@
 // Running in the background (from Togami). Closing the window only hides it:
 // a focus session's timer and blocking keep going, and a tray (menu bar)
 // icon brings the window back or quits. Quitting goes through the UI, which
-// asks first while a focus session is running.
+// asks first while a focus session is running. The tray can also show or
+// hide the desktop pet.
 //
 // A hidden WebView2 page has its timers slowed down, so the window gets a
 // heartbeat event every second that drives the UI's clock, and the window is
@@ -14,13 +15,18 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
+/// The main window's additionalBrowserArgs (tauri.conf.json). WebView2 needs every
+/// window to use the same ones, so the pet window (pet.rs) passes these too.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,IntensiveWakeUpThrottling,CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+
 static TOLD_BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let name = app.package_info().name.clone();
     let open = MenuItem::with_id(app, "open", format!("Open {name}"), true, None::<&str>)?;
+    let pet = MenuItem::with_id(app, "pet", "Show or hide the pet", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", format!("Quit {name}"), true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &pet, &quit])?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip(&name)
         .menu(&menu)
@@ -76,6 +82,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                     .show();
             }
         }
+        // never leave the pet (and the blocker) running without the main window
         WindowEvent::Destroyed => window.app_handle().exit(0),
         _ => {}
     }

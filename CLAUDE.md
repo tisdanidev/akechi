@@ -12,10 +12,11 @@ Akechi is a study and life tracker for students, "almost like in Persona". Its d
 - **Flashcards:** with spaced repetition.
 - **Focus sessions:** they block distracting apps and sites until the timer ends.
 - **Accounts:** sync data between devices.
+- **Pet:** a desktop pet from Togami, using the same pet packs.
 
 It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, and the same Tauri project builds an Android app (APK). The same UI also runs in any browser, phone or PC, served by Vite on the local network. GitHub: `tisdanidev/akechi` (public); installers are on its Releases tab. Version **0.1.6**. The feature list comes from `app spec.txt`.
 
-**Togami origin.** The blocker, the auto-updater and the Android app are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed; `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
+**Togami origin.** The blocker, the auto-updater, the Android app and the pet are ported from the owner's earlier app, Togami (`tisdanidev/togami`, local copy in `../togami`). `src-tauri/src/blocker.rs`, `rules.rs`, `macos.rs` and `android.rs`, `pet.rs`, `app/js/pet.js`, `app/pet.html`, `blank_pet/` and `scripts/check-pack.mjs`, and `BlockService.kt` / `Updater.kt` are Togami's files with names changed (the pet also lost Togami's AI chat parts); `AkechiPlugin.kt` is `TogamiPlugin.kt` without now playing. When a fix applies to both apps, port it both ways.
 
 ## Features
 
@@ -71,6 +72,14 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
     - Animation: Motion (`app/vendor/motion.js`) motion values for the card's x/y/tilt/scale and flip; springs for snap-back and arrival, a 0.38 s spring to throw the card off. `reduceMotion()` turns these off (the card still follows your finger).
     - While a drag or throw is running, `busy()` (exported through `cards.js`) makes `main.js` hold back re-renders from remote sync; any later render picks them up.
 - **Subjects:** a name and colour, used by exams, plans and decks.
+- **Pet** (from Togami; `app/pet.html` + `app/js/pet.js`, `src-tauri/src/pet.rs`, the app side in `main.js`'s pet section, the card in `views/settings.js`):
+  - **The same pet packs as Togami, unchanged**: a zip with `pet.json`, `style.css`, `layout.html`, frames and fonts. Format reference: `blank_pet/README.md` (copied from Togami, with an Akechi note on top). `npm run check-pack -- <folder>` validates one. Checked with the real Ralsei pack from `../togami/packs/current`.
+  - **Keep `pet.js`, `pet.rs` and `check-pack.mjs` in step with Togami's.** A pack that works in one app must work in the other; a format change goes into both.
+  - Settings › Desktop pet (Pet on Android): import/replace (zip, up to 64 MB, into the app data folder `pets/current`), On/Off, remove. Both the pack and On/Off (`akechi.pet.on`) are per device, not synced. Tray: "Show or hide the pet".
+  - Desktop: its own transparent, always-on-top `pet` window (capability `default.json`; it must pass `tray::BROWSER_ARGS`, which must match the main window's `additionalBrowserArgs`). Clicks pass through except over the pack's hit rects. Position saved in `akechi.pet.pos`. Android and the browser: an iframe (`.pet-frame`, above the phone dock button, under the open wheel), scaled to 90% of the width; Android lays tap targets (`.pet-taps`) over it.
+  - Moments Akechi sends (from Togami's list): `hello`, `workStart` (`{intention}` = topic or subject name, `{min}`), `sessionEnd`, `quit` (ended early), `blockWarn`/`block` (`{target}`), `update` (`{version}`, from the `akechi:update` event in `update.js`), `idle` (every 30 min with no session), `late` (before 5 am), `poke`. Togami's break, pause, lockout and pardon moments are never sent; `personality` is ignored.
+  - The pet's menu: Start focus lists today's undone planned blocks (up to 4) and a Quick focus; the timer badge opens `#/focus` (Akechi has no pause). The state goes to the pet through `sendPetState()` only when it changes.
+  - Browser build: put an unzipped pack in `packs/current/` at the repo root (gitignored, outside `app/` so Tauri never bundles it); `vite.config.js` serves it at `/packs/`.
 - **Auto-update** (`js/update.js`, `system.rs`):
   - Checked once each time Akechi starts (`update.checkOnStart()` at the end of `main.js`). Offline or no release: nothing happens.
   - **Settings › Updates › Check for updates** (`checkNow()` in `update.js`) checks by hand: it opens the same prompt when there's a newer version (even after "Not now"), or says "You have the latest version (x)" / that GitHub couldn't be reached. Disabled in the browser build. To try it there, stub `updater` from `/js/platform.js` in the console (`available = true`, `check`, `version`).
@@ -138,6 +147,7 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - `system.rs`: notifications, app version, the update commands (`update_check`, `update_install`, `update_progress`), Accessibility (macOS, Android), App info and system bars (Android), show and exit, and the 1 s heartbeat on Android.
   - `macos.rs`: macOS-specific code from Togami.
   - `android.rs`: the bridge to the Kotlin plugin `AkechiPlugin` (`run_mobile_plugin`).
+  - `pet.rs`: pet packs (import from zip, read for `pet.html` as data URLs), the desktop pet window and its click-through thread. From Togami.
   - `gen/android/`: the Android project (Gradle), committed. Akechi's Kotlin is in `app/src/main/java/dev/tisdani/akechi/`: `AkechiPlugin.kt`, `BlockService.kt` (Accessibility service: the app in front, the browser's address bar, pushing it away), `Updater.kt` (+ `UpdateReceiver`), `MainActivity.kt` (insets, back button, notification permission). The CLI regenerates `generated/`, `jniLibs`, `tauri.*` and `assets/tauri.conf.json` (all gitignored).
 - **`.github/workflows/release.yml`:** builds Windows and Android in CI and publishes a release with `latest.json` and `latest-android.json` (needs the four secrets below).
 - **`scripts/latest-json.mjs`, `scripts/latest-android.mjs`:** write the two update manifests (CI uses the Android one; the Windows one is for releases built on this PC).
@@ -146,6 +156,7 @@ It ships three ways. The desktop build is a Tauri 2 app for Windows and macOS, a
   - One `records` table with primary key `(user_id, kind, id)`.
   - RLS limits rows to `(select auth.uid())`. Only `authenticated` has table grants, so anon reads get 401.
   - The `records_newer_wins` trigger keeps the newer `updated_at` and stamps `synced_at`.
+- **`blank_pet/`:** the template pet pack and the format docs (`README.md`, `AI_PACK_GUIDE.md`), from Togami. **`scripts/check-pack.mjs`** validates a pack.
 - **`test/logic.test.js`:** node:test tests for dates, SRS, focus, the store and sync (with a mock fetch).
 
 ## Commands
@@ -156,6 +167,7 @@ npm run dev -- --host   # what the owner uses: Vite on the whole network (http:/
 npm test                # node:test logic tests
 npm run test:rules      # blocker rule tests (Rust, compiles rules.rs alone)
 npm run vendor:motion   # rebuild app/vendor/motion.js after changing the motion version
+npm run check-pack -- packs/current   # validate a pet pack folder (default: blank_pet)
 npx tauri dev           # desktop app
 npx tauri build         # Windows installer (nsis); signs updates if TAURI_SIGNING_PRIVATE_KEY is set
 cargo check             # in src-tauri/, should pass with no warnings
@@ -197,6 +209,7 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
   - Long text wraps (`overflow-wrap: anywhere`).
   - html/body have `overflow-x: clip`.
   - After UI changes, check every page at 320/360/390/768/1024/1440.
+- **Never commit game art.** Pet packs with character sprites (Ralsei and so on) stay in the gitignored `packs/` folder and out of releases; users import them. Only `blank_pet/` (placeholder art, OFL font) is in the repo.
 - **Secrets:** never commit them. The Supabase anon key is public by design; the service-role key must never be in the app.
 - **Git:** author is `tisdanidev`, set in the repo's local config. End commits with the Co-Authored-By line.
 
@@ -226,6 +239,8 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 12. **`32bb39c`: study planner and the revolver in Simple** (v0.1.5): the Planner page after Exams, the "Study today" card on Today, and Simple's phone tab bar replaced by the revolver wheel. Tested with the Playwright MCP: the planner test in `logic.test.js`; creating a series, adding an exam from it, priorities, "Add all" on Today; tapping a chamber; no sideways scroll on all 10 pages at 320–1440 px in both designs; no console errors. Not tried on a real phone yet. Released as **v0.1.5** (built on this PC, uploaded with `gh release create`): the installer's signature key ID matches the updater pubkey, the APK certificate matches v0.1.4's, and both `releases/latest/download/*.json` show 0.1.5.
 
 13. **`8c16736`: inline card editor and Check for updates** (v0.1.6): the deck page's Add a card form and Edit dialog are replaced by the Quizlet-style editor; Settings gets an Updates card. Tested with the Playwright MCP: adding by Tab, Shift+Tab back through cards, in-place saves without a re-render, Ctrl+Enter inserting under a card, the blank card returning to the end, delete; the update check's latest/new paths with a stubbed updater; no sideways scroll on the deck page and Settings at 320–1440 px in both designs; no console errors. Released as **v0.1.6** (built on this PC, uploaded with `gh release create`): the installer's signature key ID matches the updater pubkey, the APK certificate matches v0.1.5's, and both `releases/latest/download/*.json` show 0.1.6.
+
+14. **The pet from Togami** (not released yet): Togami's pet engine and pack format, with Settings › Desktop pet, the tray item and Akechi's moments. Tested with the Playwright MCP in the browser build with Togami's real Ralsei pack: it loads unchanged, says hello, starts a quick focus and a planned block from its menu, shows the timer badge, reacts to a blocked site (its `worried` expression) and to ending early, and Hide turns the setting off; no sideways scroll on all 10 pages at 320/768/1440 px in both designs; no console errors. `cargo check` passes with no warnings. Import is covered by `cargo test --lib pet` (`install`/`read_pack` in `pet.rs`, split out of Togami's `pet_import`/`pet_pack` for this): blank_pet zipped in a folder, Togami's real `ralsei-pet.zip`, bad zips leaving the installed pack alone, subfolders and `../` entries ignored, replacing. Also checked end to end in the desktop dev build through the Settings file input: Ralsei imports and its window opens at the pack's size, a zip without style.css is refused with Ralsei kept, a replacement reloads and resizes the open window, Remove closes it. **Not tried yet: dragging and click-through on the desktop, and Android.**
 
 **Not done yet:**
 
@@ -265,4 +280,5 @@ The keys live in `C:/Users/dani/Documents/akechi-signing/` (README.txt there), *
 - **Vite reloads mid-test.** Editing a file under `app/` makes Vite reload the page, which kills a running `browser_evaluate`. Finish editing before running long checks. A check over every page at every width takes more than 120 s, so the MCP moves it to the background; run one design per call.
 - **Testing swipes.** Playwright's `page.mouse` is too slow between moves to register a flick; dispatch `PointerEvent`s from `browser_evaluate` about 8 ms apart instead. Synthetic pointers log a harmless `setPointerCapture` NotFoundError (it's in a try now).
 - **Revolver taps on touch.** `revolver.js` calls `preventDefault()` on pointerdown. Without it, a tap that fires and closes the phone menu gets a follow-up mousedown on the now-inert wheel, and focus drops to `<body>` instead of the new page.
+- **Driving the desktop app.** `npx tauri dev` with the same identifier as the installed Akechi hands off to it (single instance) and shares its data. Run it with a `--config` file that sets another `identifier` (own data folder and lock), and with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` so `http://127.0.0.1:9223/json` lists the windows (main and `pet.html`). Drive them over CDP with Node's built-in WebSocket (`Runtime.evaluate`; `DOM.setFileInputFiles` fills a file input, e.g. Settings › Import pet pack). Delete `%APPDATA%/<test identifier>` afterwards.
 - **Android resources.** XML comments can't contain `--`, so writing a token name like `--p3-abyss` in `colors.xml` breaks the APK build.
